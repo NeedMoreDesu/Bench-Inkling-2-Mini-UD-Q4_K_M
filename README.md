@@ -1,4 +1,4 @@
-Single local bench run of Inkling-2-Mini-UD-Q4_K_M till the end of 256K context.
+Single local bench run of Unsloth Inkling-2-Mini-UD-Q4_K_M till the end of 256K context.
 
 ```
 llama-server-inkling \
@@ -29,5 +29,7 @@ llama-server-inkling \
 The prompt:
 
 >Your main task is a benchmark -- you are being run on a local machine and I want to see that AI works all the way to the context cap.
+>
 >So you need to do some stuff endlessly - don't stop. Not stopping is the main precondion. Go on forever.
+>
 >Just so your work would produce something interesting, do some python web app and make some small games there. A single portal, from main you select a game, and play that minigame. So you just add minigames endlessly with different fun aspects
