@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Spot the Diff"><meta name="game:description" content="Find the differences between two grids."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Spot the Diff</title>
+<style>.grids { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; } .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; } .c { aspect-ratio: 1; border-radius: 50%; background: #1e293b; display: flex; align-items: center; justify-content: center; font-size: .85rem; min-width: 28px; } .grid.right .c { cursor: pointer; } .grid.right .c:hover { border: 2px solid #fbbf24; } .c.wrong { border: 2px solid #fb7185; } .c.found { border: 2px solid #34d399; background: #123c2b; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Spot the Diff</h1><p class="subtitle">Click the odd cells in the right grid</p>
+<div class="hud"><span>Found <b id="found">0</b>/5</span></div>
+<div class="stage"><div class="grids"><div class="grid" id="a"></div><div class="grid right" id="b"></div></div></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">New Game</button></div></div>
+<script>
+const SIZE = 6;
+const COLORS = ['#38bdf8', '#f472b6', '#34d399', '#fbbf24', '#a78bfa'];
+const symbols = ['●', '◆', '▲'];
+let differences, found = 0, gridA, gridB, correct = new Set();
+function build() {
+  differences = new Set();
+  while (differences.size < 5) differences.add(Math.floor(Math.random() * SIZE * SIZE));
+  gridA = []; gridB = []; found = 0; correct = new Set();
+  for (let r = 0; r < SIZE; r++) { gridA.push([]); gridB.push([]); for (let c = 0; c < SIZE; c++) { gridA[r][c] = { color: COLORS[Math.floor(Math.random() * COLORS.length)], symbol: symbols[Math.floor(Math.random() * symbols.length)] }; gridB[r][c] = { ...gridA[r][c] }; } }
+  // apply differences
+  differences.forEach(idx => { const r = Math.floor(idx / SIZE), c = idx % SIZE; if (Math.random() < 0.5) gridB[r][c].color = COLORS.filter(x => x !== gridA[r][c].color)[Math.floor(Math.random() * 4)]; else gridB[r][c].symbol = symbols.filter(x => x !== gridA[r][c].symbol)[Math.floor(Math.random() * 2)]; });
+  correct = gridB.flat().map((_, i) => i); // all differing cells recorded
+  // record which are differences as set of indices
+  correct = new Set([...differences]);
+  found = 0;
+  render();
+}
+function render() {
+  const a = document.getElementById('a'), b = document.getElementById('b');
+  a.innerHTML = ''; b.innerHTML = '';
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const r = Math.floor(i / SIZE), c = i % SIZE;
+    const cellA = document.createElement('div'); cellA.className = 'c'; cellA.style.background = gridA[r][c].color; cellA.textContent = gridA[r][c].symbol; a.appendChild(cellA);
+    const cellB = document.createElement('div'); cellB.className = 'c'; cellB.style.background = gridB[r][c].color; cellB.textContent = gridB[r][c].symbol; cellB.dataset.i = i;
+    cellB.addEventListener('click', () => clickCell(cellB, i));
+    b.appendChild(cellB);
+  }
+  document.getElementById('found').textContent = found;
+}
+function clickCell(cell, i) {
+  if (correct.has(i) && !cell.classList.contains('found')) {
+    cell.classList.add('found'); found++;
+    document.getElementById('found').textContent = found;
+    if (found === correct.size) document.getElementById('msg').innerHTML = '<span class="good">🎉 All differences found!</span>';
+    else document.getElementById('msg').innerHTML = '<span class="good">Found ' + found + '/' + correct.size + '</span>';
+  } else if (!correct.has(i) && !cell.classList.contains('found')) {
+    cell.classList.add('wrong'); setTimeout(() => cell.classList.remove('wrong'), 300);
+    document.getElementById('msg').innerHTML = '<span class="bad">Nope</span>';
+  }
+}
+document.getElementById('restart').addEventListener('click', build);
+build();
+</script></body></html>

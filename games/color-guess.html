@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Color Catch"><meta name="game:description" content="Click the color name that matches the text color."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Color Catch</title>
+<style>.big { font-size: 3rem; font-weight: 900; letter-spacing: .1em; margin: 2rem 0; user-select: none; text-transform: uppercase; text-align: center; transition: transform .1s; } button.choice { font-size: 1.3rem; width: 100%; padding: .7rem; margin: .35rem 0; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; font-weight: 700; } button.choice.good { background: #064e3b; border-color: #34d399; } button.choice.bad { background: #3b1d27; border-color: #fb7185; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Color Catch</h1><p class="subtitle">Read the word. Click the color it renders in.</p>
+<div class="hud"><span>Score <b id="score">0</b></span><span>Round <b id="round">1</b></span></div>
+<div class="stage"><div class="big" id="word">—</div><div id="choices"></div></div>
+<div class="msg" id="msg"></div></div>
+<script>
+const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'];
+const CSS = { red: '#fb7185', blue: '#38bdf8', green: '#34d399', yellow: '#fbbf24', purple: '#a78bfa', orange: '#fb923c' };
+let score = 0, round = 1, target, name, answered = false;
+const wordEl = document.getElementById('word'), choicesEl = document.getElementById('choices'), msg = document.getElementById('msg'), scoreEl = document.getElementById('score'), roundEl = document.getElementById('round');
+function newQuestion() {
+  answered = false; round++; roundEl.textContent = round;
+  target = COLORS[Math.floor(Math.random() * COLORS.length)];
+  name = COLORS.filter(c => c !== target)[Math.floor(Math.random() * (COLORS.length - 1))];
+  wordEl.textContent = name.toUpperCase(); wordEl.style.color = CSS[target];
+  choicesEl.innerHTML = '';
+  [target, ...COLORS.filter(c => c !== target).sort(() => Math.random() - 0.5).slice(0, 3)].sort(() => Math.random() - 0.5).forEach(c => {
+    const b = document.createElement('button'); b.className = 'choice'; b.textContent = c.toUpperCase();
+    if (c === target) b.dataset.correct = '1';
+    b.addEventListener('click', () => choose(b, c));
+    choicesEl.appendChild(b);
+  });
+  msg.innerHTML = '';
+}
+function choose(btn, c) {
+  if (answered) return; answered = true;
+  if (c === target) { score++; scoreEl.textContent = score; btn.classList.add('good'); msg.innerHTML = '<span class="good">✅ Correct!</span>'; }
+  else { btn.classList.add('bad'); msg.innerHTML = '<span class="bad">❌ It was ' + target + '</span>'; }
+  setTimeout(newQuestion, 1100);
+}
+newQuestion();
+</script></body></html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Trivia 2"><meta name="game:description" content="A different trivia challenge."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Trivia 2</title>
+<style>.option { display: block; width: 100%; text-align: left; padding: .7rem 1rem; margin: .3rem 0; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: var(--text); cursor: pointer; text-align: left; font-size: 1rem; } .option:hover { border-color: var(--accent); } .option.correct { background: #064e3b; border-color: #34d399; } .option.wrong { background: #3b1d27; border-color: #fb7185; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Trivia 2</h1><p class="subtitle">Quick trivia — 6 questions.</p>
+<div class="hud"><span>Score <b id="score">0</b></span><span>Q <b id="qnum">1</b>/6</span></div>
+<div class="stage"><h2 id="q" style="font-size:1.15rem; margin:0 0 1rem;">Loading…</h2><div id="opts"></div></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">New Game</button></div></div>
+<script>
+const QS = [
+  { q: 'Which planet takes 1 Earth year to orbit the Sun?', a: ['Mars','Earth','Jupiter','Mercury'], correct: 1 },
+  { q: 'What is the 2nd letter of the alphabet?', a: ['B','A','C','D'], correct: 0 },
+  { q: 'Which animal says "meow"?', a: ['Dog','Cat','Cow','Horse'], correct: 1 },
+  { q: 'How many sides does a pentagon have?', a: ['4','5','6','7'], correct: 1 },
+  { q: 'Which color is associated most with water?', a: ['Red','Blue','Green','Yellow'], correct: 1 },
+  { q: 'What is 3 + 3 + 3?', a: ['6','9','12','8'], correct: 1 }
+];
+let qs, idx = 0, score = 0;
+const qEl = document.getElementById('q'), optsEl = document.getElementById('opts'), msg = document.getElementById('msg'), scoreEl = document.getElementById('score'), qnumEl = document.getElementById('qnum');
+function newGame() { qs = [...QS].sort(() => Math.random() - 0.5); idx = 0; score = 0; scoreEl.textContent = '0'; msg.innerHTML = ''; next(); }
+function next() {
+  if (idx >= qs.length) { msg.innerHTML = '<span class="good">🏁 Final score: ' + score + '/' + qs.length + '</span>'; qEl.textContent = 'Done!'; optsEl.innerHTML = ''; qnumEl.textContent = qs.length; return; }
+  qnumEl.textContent = idx + 1;
+  const q = qs[idx]; qEl.textContent = q.q;
+  const opts = [...q.a].sort(() => Math.random() - 0.5);
+  optsEl.innerHTML = '';
+  opts.forEach(opt => {
+    const b = document.createElement('button'); b.className = 'option'; b.textContent = opt;
+    b.addEventListener('click', () => {
+      if (b.disabled) return;
+      [...optsEl.children].forEach(o => o.disabled = true);
+      const ok = opt === q.a[q.correct];
+      b.classList.add(ok ? 'correct' : 'wrong');
+      if (ok) { score++; scoreEl.textContent = score; msg.innerHTML = '<span class="good">✅ Correct!</span>'; }
+      else msg.innerHTML = '<span class="bad">❌ The answer was ' + q.a[q.correct] + '</span>';
+      idx++; setTimeout(next, 1300);
+    });
+    optsEl.appendChild(b);
+  });
+}
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script></body></html>
