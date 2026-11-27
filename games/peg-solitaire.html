@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Peg Solitaire"><meta name="game:description" content="Jump pegs over each other to remove as many as you can."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Peg Solitaire</title>
+<style>.pegs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 380px; margin: 0 auto; } .p { aspect-ratio: 1; border-radius: 50%; background: #0b1220; border: 1px solid #1f2b3f; display: flex; align-items: center; justify-content: center; } .p.has { background: radial-gradient(circle at 35% 35%, #fde68a, #d97706 60%, #78350f); border: 2px solid #fbbf24; cursor: pointer; transition: transform .1s; } .p.empty { background: #0b1220; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Peg Solitaire</h1><p class="subtitle">Click a peg, then click a peg on the opposite side — you jump over it and remove the middle peg.</p>
+<div class="hud"><span>Pegs <b id="count">33</b></span></div>
+<div class="stage"><div class="pegs" id="grid"></div></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">New Board</button></div></div>
+<script>
+const grid = Array.from({ length: 7 }, () => Array(7).fill(false));
+const GAME = [[2,0,1,1,1,0,2],[0,0,0,1,0,0,0],[1,0,0,1,0,0,1],[1,0,0,0,0,0,1],[1,0,0,1,0,0,1],[0,0,0,1,0,0,0],[2,0,1,1,1,0,2]];
+function init() { grid.forEach((r, i) => r.forEach((_, j) => grid[i][j] = GAME[i][j] === 1)); }
+const gridEl = document.getElementById('grid'), msg = document.getElementById('msg'), countEl = document.getElementById('count');
+let selected = null;
+function render() {
+  gridEl.innerHTML = '';
+  let n = 0;
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+    const d = document.createElement('button');
+    d.className = 'p ' + (grid[r][c] ? 'has' : 'empty');
+    d.dataset.r = r; d.dataset.c = c;
+    if (grid[r][c]) { n++; d.innerHTML = ''; }
+    d.addEventListener('click', () => click(r, c));
+    gridEl.appendChild(d);
+  }
+  countEl.textContent = n;
+  msg.innerHTML = '';
+  if (n === 1) msg.innerHTML = '<span class="good">🎉 You did it!</span>';
+  else if (!hasMoves()) msg.innerHTML = '<span class="bad">No moves left</span>';
+}
+function hasMoves() {
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+    if (!grid[r][c]) continue;
+    for (const [dr, dc] of [[-2,0],[2,0],[0,-2],[0,2]]) {
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nc < 0 || nr > 6 || nc > 6) continue;
+      if (!grid[nr][nc]) continue;
+      const mr = r + dr / 2, mc = c + dc / 2;
+      if (grid[mr][mc]) return true;
+    }
+  }
+  return false;
+}
+function click(r, c) {
+  if (!grid[r][c]) { selected = null; render(); return; }
+  if (selected === null) { selected = [r, c]; render(); return; }
+  if (selected[0] === r && selected[1] === c) { selected = null; render(); return; }
+  const [sr, sc] = selected;
+  const dr = r - sr, dc = c - sc;
+  if ((Math.abs(dr) === 2 && Math.abs(dc) === 0) || (Math.abs(dr) === 0 && Math.abs(dc) === 2)) {
+    const mr = sr + dr / 2, mc = sc + dc / 2;
+    if (grid[mr][mc]) {
+      grid[sr][sc] = false; grid[mr][mc] = false;
+      selected = null; render();
+      return;
+    }
+  }
+  selected = [r, c]; render();
+}
+document.getElementById('restart').addEventListener('click', () => { init(); selected = null; render(); });
+init(); render();
+</script></body></html>

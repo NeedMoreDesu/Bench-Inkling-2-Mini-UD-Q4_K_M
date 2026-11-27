@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Connect the Dots"><meta name="game:description" content="Connect all dots in order to reveal a secret shape."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Connect the Dots</title>
+<style>.wrap-stage { position: relative; width: 340px; height: 340px; margin: 0 auto; } canvas { background: #0b1220; border-radius: 12px; touch-action: none; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Connect the Dots</h1><p class="subtitle">Click the dots in order 1 → 10 to reveal the secret.</p>
+<div class="stage"><canvas id="cv" width="340" height="340"></canvas></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">New Shape</button></div></div>
+<script>
+const figures = [
+  [[170,40],[250,160],[120,230],[60,120],[200,120]],
+  [[60,60],[280,60],[280,280],[60,280]],
+  [[170,40],[280,170],[170,300],[60,170]]
+];
+const shape = figures[Math.floor(Math.random() * figures.length)];
+let idx = 0, done = false;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const msg = document.getElementById('msg');
+function draw() {
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, 340, 340);
+  ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (idx === 0) ctx.moveTo(shape[0][0], shape[0][1]);
+  for (let i = 1; i <= idx; i++) ctx.lineTo(shape[i][0], shape[i][1]);
+  ctx.stroke();
+  shape.forEach(([x, y], i) => {
+    ctx.fillStyle = i < idx ? '#34d399' : (i === idx ? '#fbbf24' : '#334155');
+    ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), x, y + 1);
+  });
+}
+cv.addEventListener('mousedown', e => handle(e));
+cv.addEventListener('touchstart', e => { e.preventDefault(); handle(e.touches[0]); }, { passive: false });
+function handle(e) {
+  if (done) return;
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (340 / r.width), y = (e.clientY - r.top) * (340 / r.height);
+  shape.forEach(([px, py], i) => {
+    if (i !== idx) return;
+    if (Math.hypot(x - px, y - py) < 28) {
+      idx++;
+      if (idx === shape.length) { done = true; msg.innerHTML = '<span class="good">🎉 Done! You revealed the secret.</span>'; }
+      draw();
+    }
+  });
+}
+document.getElementById('restart').addEventListener('click', () => { location.reload(); });
+draw();
+</script></body></html>
