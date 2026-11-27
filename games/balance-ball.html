@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Balance Ball"><meta name="game:description" content="Keep the ball on the plank — hold to tilt."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Balance Ball</title>
+<style>canvas { border-radius: 12px; touch-action: none; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Balance Ball</h1><p class="subtitle">Move the mouse (or touch) to slide the plank. Keep the ball on it.</p>
+<div class="hud"><span>Score <b id="score">0</b></span><span>Time <b id="time">0</b>s</span></div>
+<div class="stage"><canvas id="cv" width="420" height="240"></canvas></div>
+<div class="msg" id="msg">Click Start</div><div class="row"><button class="btn" id="start">Start</button><button class="btn alt" id="restart">Reset</button></div></div>
+<script>
+const W = 420, H = 240, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let ball, plank, running, score, secs = 0, raf;
+const msg = document.getElementById('msg');
+function reset() {
+  ball = { x: W / 2, y: 60, vx: 2.4, r: 8 };
+  plank = { x: W / 2 - 90, y: 170, w: 180, tilt: 0 };
+  score = 0; secs = 0; msg.innerHTML = '';
+  document.getElementById('score').textContent = '0'; document.getElementById('time').textContent = '0';
+  running = true;
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+  startTimer();
+}
+let timerId = null;
+function startTimer() { clearInterval(timerId); timerId = setInterval(() => { if (running) { secs++; document.getElementById('time').textContent = secs; } }, 1000); }
+cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); plank.x = (e.clientX - r.left) * (W / r.width) - plank.w / 2; });
+cv.addEventListener('touchmove', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); plank.x = (e.touches[0].clientX - r.left) * (W / r.width) - plank.w / 2; }, { passive: false });
+function loop(ts) {
+  if (!running) return;
+  // physics: ball rolls based on plank tilt + gravity toward low end
+  const low = Math.max(0, 1 - (plank.x + plank.w / 2 - W / 2) / 40);
+  ball.vx += (Math.sin((plank.x - W / 2) * 0.01) * 0.10 + (ball.x - (plank.x + plank.w / 2)) * 0.004);
+  ball.vx *= 0.97;
+  ball.x += ball.vx;
+  // gravity pulls ball down towards plank level
+  ball.y += 0.7;
+  const py = plank.y + 4; // plank top
+  if (ball.y + ball.r > py && ball.y < py + 30 && ball.x > plank.x && ball.x < plank.x + plank.w) {
+    ball.y = py - ball.r;
+    ball.vy = 0;
+    score = Math.floor(score + 1);
+  }
+  if (ball.y > H + 40) {
+    msg.innerHTML = '<span class="bad">Lost! Score ' + Math.floor(score) + 's</span>';
+    running = false; cancelAnimationFrame(raf); return;
+  }
+  // side push toward center while ball is on plank
+  draw();
+  raf = requestAnimationFrame(loop);
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1a2436'; ctx.fillRect(0, 0, W, H);
+  // plank
+  ctx.fillStyle = '#a16207';
+  ctx.beginPath(); ctx.roundRect(plank.x, plank.y, plank.w, 10, 5); ctx.fill();
+  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.roundRect(plank.x + plank.w / 2 - 6, plank.y - 2, 12, 14, 3); ctx.fill();
+  // ball
+  ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill();
+}
+document.getElementById('start').addEventListener('click', reset);
+document.getElementById('restart').addEventListener('click', reset);
+reset();
+</script></body></html>

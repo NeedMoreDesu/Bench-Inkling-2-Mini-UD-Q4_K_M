@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Sudoku 6x6"><meta name="game:description" content="A 6x6 Sudoku. Fill it in."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Sudoku 6x6</title>
+<style>.sudoku { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; max-width: 360px; margin: 0 auto; } .cell { aspect-ratio: 1; border-radius: 6px; background: #1a2436; color: var(--text); border: 1px solid #334155; font-size: 1.15rem; font-weight: 700; text-align: center; outline: none; } .cell.given { background: #0b1220; color: #94a3b8; } .cell.empty { background: #1e293b; } .cell.bad { background: #3b1d27; color: #fb7185; } .cell.complete { border-color: #34d399; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Sudoku 6x6</h1><p class="subtitle">Fill the 6x6 grid. Click a cell and pick 1-6.</p>
+<div class="hud"><span>Time <b id="time">0</b>s</span></div>
+<div class="stage"><div class="sudoku" id="grid"></div></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">New Puzzle</button></div></div>
+<script>
+const N = 6;
+const gridEl = document.getElementById('grid'), msg = document.getElementById('msg'), timeEl = document.getElementById('time');
+let puzzle = [], solution = [], timer = null, secs = 0;
+function valid(g, r, c, v) {
+  for (let i = 0; i < N; i++) { if (g[r][i] === v || g[i][c] === v) return false; }
+  const br = Math.floor(r / 2) * 2, bc = Math.floor(c / 2) * 2;
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+    if (br + i < N && bc + j < N && g[br + i][bc + j] === v) return false;
+  }
+  return true;
+}
+function fill(g, r, c) {
+  if (r === N) return true;
+  for (let v = 1; v <= N; v++) {
+    if (valid(g, r, c, v)) {
+      g[r][c] = v;
+      const next = c + 1 < N ? [r, c + 1] : [r + 1, 0];
+      if (fill(g, next[0], next[1])) return true;
+      g[r][c] = 0;
+    }
+  }
+  return false;
+}
+function newGame() {
+  solution = Array.from({ length: N }, () => Array(N).fill(0));
+  fill(solution, 0, 0);
+  puzzle = solution.map(r => [...r]);
+  // clear cells
+  const cells = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push([r, c]);
+  for (let i = 0; i < 14; i++) {
+    const [r, c] = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
+    puzzle[r][c] = 0;
+  }
+  secs = 0; clearInterval(timer); timer = setInterval(() => { secs++; timeEl.textContent = secs; }, 1000);
+  msg.innerHTML = ''; render();
+}
+function render() {
+  gridEl.innerHTML = '';
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const d = document.createElement('button');
+    d.className = 'cell ' + (puzzle[r][c] ? 'given' : 'empty');
+    d.textContent = puzzle[r][c] || '';
+    d.dataset.r = r; d.dataset.c = c;
+    if (!puzzle[r][c]) d.addEventListener('click', () => pick(r, c));
+    gridEl.appendChild(d);
+  }
+}
+function pick(r, c) {
+  if (puzzle[r][c]) return;
+  const v = prompt('Enter 1-6 for cell (' + (r + 1) + ',' + (c + 1) + '):');
+  if (v === null) return;
+  const d = parseInt(v, 10);
+  if (isNaN(d) || d < 1 || d > 6) return;
+  puzzle[r][c] = d;
+  render();
+  // check solution
+  let ok = true;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (puzzle[i][j] !== solution[i][j]) ok = false;
+  if (ok) { clearInterval(timer); msg.innerHTML = '<span class="good">🎉 Solved in ' + secs + 's!</span>'; }
+}
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script></body></html>

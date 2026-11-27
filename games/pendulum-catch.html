@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Pendulum Catch"><meta name="game:description" content="Catch the swinging pendulum bob with the paddle."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Pendulum Catch</title>
+<style>canvas { border-radius: 12px; cursor: ew-resize; touch-action: none; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Pendulum Catch</h1><p class="subtitle">Move the paddle to catch the swinging bob.</p>
+<div class="hud"><span>Catches <b id="score">0</b></span><span>Misses <b id="miss">0</b></span></div>
+<div class="stage"><canvas id="cv" width="420" height="360"></canvas></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">Restart</button></div></div>
+<script>
+const W = 420, H = 360, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let angle = Math.PI / 2, vel = 0, score = 0, miss = 0, paddle = { x: W / 2 - 50, w: 100, y: H - 22 }, running = true, raf;
+function reset() { angle = Math.PI / 2; vel = 0; score = 0; miss = 0; paddle = { x: W / 2 - 50, w: 100, y: H - 22 }; document.getElementById('score').textContent = '0'; document.getElementById('miss').textContent = '0'; msgSet(''); }
+function msgSet(t) { document.getElementById('msg').innerHTML = t; }
+function step() {
+  vel += -0.18 * Math.sin(angle); vel *= 0.995; angle += vel;
+  const bx = W / 2 + Math.sin(angle) * 150, by = 60 + Math.cos(angle) * 150;
+  if (by > paddle.y - 10 && by < paddle.y + 12 && bx > paddle.x && bx < paddle.x + paddle.w) { score++; document.getElementById('score').textContent = score; angle = Math.PI / 2; vel = 0.02; msgSet('<span class="good">Catch!</span>'); }
+  else if (by > H - 20) { miss++; document.getElementById('miss').textContent = miss; msgSet('<span class="bad">Missed</span>'); angle = Math.PI / 2; vel = 0.02; }
+  draw(bx, by); raf = requestAnimationFrame(step);
+}
+function draw(bx, by) {
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, W, H);
+  const ox = W / 2, oy = 60;
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(bx, by); ctx.stroke();
+  const g = ctx.createRadialGradient(bx - 5, by - 5, 2, bx, by, 22);
+  g.addColorStop(0, '#fde68a'); g.addColorStop(1, '#b45309');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, 20, 0, 7); ctx.fill();
+  ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.roundRect(paddle.x, paddle.y, paddle.w, 10, 5); ctx.fill();
+  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(ox, oy, 6, 0, 7); ctx.fill();
+}
+cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); paddle.x = Math.max(0, Math.min(W - paddle.w, (e.clientX - r.left) * (W / r.width) - paddle.w / 2)); });
+cv.addEventListener('touchmove', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); paddle.x = Math.max(0, Math.min(W - paddle.w, (e.touches[0].clientX - r.left) * (W / r.width) - paddle.w / 2)); }, { passive: false });
+document.getElementById('restart').addEventListener('click', reset);
+raf = requestAnimationFrame(step);
+</script></body></html>
