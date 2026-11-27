@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Othello">
+<meta name="game:description" content="Flip your opponent's pieces — 2 players or vs the AI.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Othello</title>
+<style>
+.board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; max-width: 420px; margin: 0 auto; background: #064e3b; border-radius: 12px; padding: 6px; }
+.cell { aspect-ratio: 1; border-radius: 50%; background: #0d3c2a; transition: transform .1s; cursor: pointer; }
+.cell.p { background: #f472b6; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+.cell.a { background: #f8fafc; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+.cell.valid { box-shadow: 0 0 0 3px #fbbf24 inset; cursor: pointer; }
+.cell.invalid { opacity: .8; cursor: default; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Othello</h1>
+  <p class="subtitle">You are pink. AI is white. Flip pieces with your moves.</p>
+  <div class="hud"><span>You <b id="you">2</b></span><span>AI <b id="ai">2</b></span><span>Best you <b id="best">0</b></span></div>
+  <div class="stage"><div class="board" id="board"></div></div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="restart">New Game</button></div>
+</div>
+<script>
+const N = 8;
+const boardEl = document.getElementById('board'), msg = document.getElementById('msg');
+const youEl = document.getElementById('you'), aiEl = document.getElementById('ai'), bestEl = document.getElementById('best');
+let board, turn, over, finished, best = +(localStorage.getItem('othello-best') || 0);
+bestEl.textContent = best;
+const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+function newGame() {
+  board = Array.from({ length: N }, () => Array(N).fill(null));
+  board[3][3] = board[4][4] = 'a';
+  board[3][4] = board[4][3] = 'p';
+  turn = 'p'; over = false; finished = false;
+  render(); msg.innerHTML = '<span class="good">Your turn</span>';
+}
+function render() {
+  boardEl.innerHTML = '';
+  const valid = validMoves(turn);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const d = document.createElement('button');
+    d.className = 'cell' + (board[r][c] ? ' ' + board[r][c] : '');
+    d.dataset.r = r; d.dataset.c = c;
+    if (!board[r][c] && valid.some(([vr, vc]) => vr === r && vc === c)) d.classList.add('valid');
+    else if (!board[r][c]) d.classList.add('invalid');
+    d.addEventListener('click', () => playerMove(r, c));
+    boardEl.appendChild(d);
+  }
+  // count
+  let p = 0, a = 0;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (board[r][c] === 'p') p++;
+    if (board[r][c] === 'a') a++;
+  }
+  youEl.textContent = p; aiEl.textContent = a;
+}
+function validMoves(who) {
+  const out = [];
+  const other = who === 'p' ? 'a' : 'p';
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (board[r][c]) continue;
+    for (const [dr, dc] of DIRS) {
+      let rr = r + dr, cc = c + dc, found = false;
+      while (rr >= 0 && rr < N && cc >= 0 && cc < N && board[rr][cc] === other) {
+        found = true; rr += dr; cc += dc;
+      }
+      if (found && rr >= 0 && rr < N && cc >= 0 && cc < N && board[rr][cc] === who) { out.push([r, c]); break; }
+    }
+  }
+  return out;
+}
+function apply(r, c, who) {
+  board[r][c] = who;
+  const other = who === 'p' ? 'a' : 'p';
+  for (const [dr, dc] of DIRS) {
+    const out = [];
+    let rr = r + dr, cc = c + dc;
+    while (rr >= 0 && rr < N && cc >= 0 && cc < N && board[rr][cc] === other) { out.push([rr, cc]); rr += dr; cc += dc; }
+    if (out.length && rr >= 0 && rr < N && cc >= 0 && cc < N && board[rr][cc] === who) {
+      for (const [er, ec] of out) board[er][ec] = who;
+    }
+  }
+}
+function endTurn(who) {
+  const next = who === 'p' ? 'a' : 'p';
+  if (!validMoves(next).length) {
+    // skip/end
+    if (!validMoves(who).length) {
+      // game over
+      over = true; finished = true;
+      let p = 0, a = 0;
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        if (board[r][c] === 'p') p++; if (board[r][c] === 'a') a++;
+      }
+      let msgHtml = '';
+      if (p > a) { msgHtml = '<span class="good">🎉 You win ' + p + '–' + a + '!</span>'; if (p > best) { best = p; localStorage.setItem('othello-best', best); bestEl.textContent = best; } }
+      else if (a > p) msgHtml = '<span class="bad">AI wins ' + a + '–' + p + '</span>';
+      else msgHtml = '<span>Draw ' + p + '–' + a + '</span>';
+      msg.innerHTML = msgHtml; render(); return;
+    }
+    // next player cannot move; turn skips back
+    turn = who;
+    render();
+    msg.innerHTML = '<span>' + (who === 'p' ? 'No AI moves — your turn' : 'No moves — game will end') + '</span>';
+    return;
+  }
+  turn = next; render();
+  if (!finished) msg.innerHTML = '<span>' + (turn === 'p' ? 'Your turn' : 'AI thinking…') + '</span>';
+}
+function playerMove(r, c) {
+  if (over || turn !== 'p') return;
+  if (!validMoves('p').some(([vr, vc]) => vr === r && vc === c)) return;
+  apply(r, c, 'p');
+  msg.innerHTML = '<span>AI thinking…</span>';
+  render();
+  setTimeout(aiMove, 500);
+}
+function aiMove() {
+  if (over) return;
+  const moves = validMoves('a');
+  if (!moves.length) {
+    msg.innerHTML = '<span>No AI moves — skipping</span>';
+    endTurn('p');
+    return;
+  }
+  // heuristic: prefer corners/edges/center
+  const scoreFor = (r, c) => {
+    const corner = (r === 0 || r === N - 1) && (c === 0 || c === N - 1) ? 100 : 0;
+    const edge = (r === 0 || r === N - 1 || c === 0 || c === N - 1) ? 10 : 0;
+    const center = Math.abs(r - 3.5) < 1.5 && Math.abs(c - 3.5) < 1.5 ? 5 : 0;
+    return corner + edge + center + Math.random() * 4;
+  };
+  let bestMove = moves[0], bestScore = -Infinity;
+  for (const [r, c] of moves) {
+    const s = scoreFor(r, c);
+    if (s > bestScore) { bestScore = s; bestMove = [r, c]; }
+  }
+  apply(bestMove[0], bestMove[1], 'a');
+  endTurn('a');
+}
+function endTurnAfterAI() {}
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script>
+</body>
+</html>
