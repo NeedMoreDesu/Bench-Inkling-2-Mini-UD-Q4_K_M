@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Wordle">
+<meta name="game:description" content="Guess the 5-letter word in 6 tries.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Wordle</title>
+<style>
+.board { display: grid; gap: 6px; max-width: 280px; margin: 0 auto; }
+.guess { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.letter { aspect-ratio: 1; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 800; border: 2px solid #334155; background: #0b1220; text-transform: uppercase; }
+.letter.filled { border-color: #64748b; }
+.letter.green { background: #16a34a; border-color: #16a34a; color: #fff; }
+.letter.yellow { background: #ca8a04; border-color: #ca8a04; color: #fff; }
+.letter.gray { background: #1e293b; border-color: #475569; color: #94a3b8; }
+.input { text-align: center; text-transform: lowercase; font-size: 1.05rem; padding: .6rem; width: 100%; max-width: 320px; border-radius: 10px; border: 1px solid #334155; background: #0b1220; color: var(--text); outline: none; letter-spacing: .1em; font-family: inherit; }
+input.input:focus { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Wordle</h1>
+  <p class="subtitle">Guess the 5-letter word. Green = right spot, Yellow = wrong spot.</p>
+  <div class="hud"><span>Attempts <b id="attempts">0</b>/6</span><span>Wins <b id="wins">0</b></span></div>
+  <div class="stage">
+    <div class="board" id="board"></div>
+    <input class="input" id="input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="5-letter word…">
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="new">New Word</button></div>
+</div>
+<script>
+const WORDS = ['crane', 'slate', 'smoke', 'glitter', 'globe', 'wrench', 'lemon', 'piano', 'jazz', 'storm', 'dance', 'strike', 'parade', 'turtle', 'island', 'card', 'matrix', 'echo', 'pixel', 'glow', 'solar', 'cloud', 'rain', 'snow', 'wind', 'earth', 'shake', 'wave', 'frost', 'haze', 'prism', 'orbit', 'comet', 'nova', 'dunes', 'mirage', 'jungle', 'safari', 'meadow', 'coral', 'corals', 'perch', 'pine', 'maple', 'actor', 'baker', 'chef', 'dice', 'flute', 'banjo', 'piano', 'flute', 'cello', 'violin', 'brass', 'lyric', 'bass', 'guitar', 'violin', 'violin', 'apple', 'grape', 'lemon', 'melon', 'peach', 'pear', 'plum', 'banana', 'cherry', 'mango', 'olive', 'orange', 'plum', 'apricot', 'kiwi', 'papaya', 'coconut', 'pineapple', 'avocado', 'raspberry', 'blueberry', 'strawberry', 'garden', 'river', 'mountain', 'ocean', 'forest', 'island', 'desert', 'jungle', 'volcano', 'temple', 'castle', 'palace', 'bridge', 'tunnel', 'planet', 'galaxy', 'nebula', 'comet', 'asteroid', 'crystal', 'diamond', 'emerald', 'lantern', 'compass', 'anchor', 'volcano', 'harbor', 'island', 'mountain', 'valley', 'river', 'meadow'];
+const boardEl = document.getElementById('board'), input = document.getElementById('input'), msg = document.getElementById('msg');
+const attemptsEl = document.getElementById('attempts'), winsEl = document.getElementById('wins');
+let target, guesses, finished, wins = +(localStorage.getItem('wordle-wins') || 0);
+winsEl.textContent = wins;
+function newWord() {
+  const pool = WORDS.filter(w => w.length === 5);
+  target = pool[Math.floor(Math.random() * pool.length)];
+  guesses = []; finished = false;
+  boardEl.innerHTML = '';
+  for (let r = 0; r < 6; r++) {
+    const row = document.createElement('div'); row.className = 'guess';
+    for (let c = 0; c < 5; c++) { const d = document.createElement('div'); d.className = 'letter'; row.appendChild(d); }
+    boardEl.appendChild(row);
+  }
+  input.value = ''; msg.innerHTML = '';
+  attemptsEl.textContent = '0';
+  input.focus();
+}
+function submit() {
+  if (finished) return;
+  const g = input.value.trim().toLowerCase();
+  if (g.length !== 5 || !/^[a-z]+$/.test(g)) { msg.innerHTML = '<span class="bad">Must be 5 letters</span>'; return; }
+  guesses.push(g);
+  const row = boardEl.children[guesses.length - 1];
+  for (let c = 0; c < 5; c++) {
+    let cls = 'gray';
+    if (g[c] === target[c]) cls = 'green';
+    else if (target.includes(g[c])) cls = 'yellow';
+    const cell = row.children[c];
+    cell.textContent = g[c];
+    cell.className = 'letter filled ' + cls;
+  }
+  attemptsEl.textContent = guesses.length;
+  if (g === target) {
+    finished = true; wins++; localStorage.setItem('wordle-wins', wins); winsEl.textContent = wins;
+    msg.innerHTML = '<span class="good">🎉 You got it in ' + guesses.length + '!</span>';
+    return;
+  }
+  if (guesses.length >= 6) {
+    finished = true;
+    msg.innerHTML = '<span class="bad">Out of tries — the word was <b>' + target + '</b></span>';
+    return;
+  }
+  input.value = '';
+}
+input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+document.getElementById('new').addEventListener('click', newWord);
+newWord();
+</script>
+</body>
+</html>
