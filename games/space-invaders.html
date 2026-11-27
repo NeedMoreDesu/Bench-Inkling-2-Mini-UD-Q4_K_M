@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Space Invaders">
+<meta name="game:description" content="Shoot the descending aliens.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Space Invaders</title>
+<style>canvas { border-radius: 12px; touch-action: none; }</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Space Invaders</h1>
+  <p class="subtitle">Move with arrows or A/D. Space to shoot.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Lives <b id="lives">3</b></span><span>Aliens <b id="aliens">24</b></span></div>
+  <div class="stage"><canvas id="cv" width="480" height="360"></canvas></div>
+  <div class="msg" id="msg">Click Start</div>
+  <div class="row"><button class="btn" id="start">Start</button></div>
+</div>
+<script>
+const W = 480, H = 360, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const ROWS = 3, COLS = 8, SIZE = 30, GAPX = 8, GAPY = 14;
+let aliens, player, pBullets, aBullets, score, lives, running, raf = null, lastTs, moveT, dir, moveSpeed, rainT;
+let killCount = 0;
+function build() {
+  aliens = [];
+  const startX = (W - (COLS * SIZE + (COLS - 1) * GAPX)) / 2;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    aliens.push({ x: startX + c * (SIZE + GAPX), y: 32 + r * (SIZE + GAPY), alive: true, color: ['#38bdf8', '#34d399', '#a78bfa'][r] });
+  }
+}
+function reset() {
+  build();
+  player = { x: W / 2 - 20, y: H - 36, w: 40, h: 14, speed: 6 };
+  pBullets = []; aBullets = []; score = 0; lives = 3; killCount = 0; dir = 1; moveSpeed = 0.9; moveT = 0; rainT = 0;
+  document.getElementById('score').textContent = '0'; document.getElementById('lives').textContent = '3'; document.getElementById('aliens').textContent = '24';
+}
+function start() { reset(); running = true; msgEl().innerHTML = ''; raf = requestAnimationFrame(loop); }
+function msgEl() { return document.getElementById('msg'); }
+function loop() {
+  if (!running) return;
+  // move player
+  if (keys['ArrowLeft'] || keys['a']) player.x = Math.max(0, player.x - player.speed);
+  if (keys['ArrowRight'] || keys['d']) player.x = Math.min(W - player.w, player.x + player.speed);
+  // pBullets
+  for (let i = pBullets.length - 1; i >= 0; i--) {
+    const b = pBullets[i]; b.y -= 9;
+    if (b.y < 0) pBullets.splice(i, 1);
+  }
+  // aliens move
+  moveT += 16;
+  if (moveT > 3400 / moveSpeed) {
+    moveT = 0;
+    const alive = aliens.filter(a => a.alive);
+    if (!alive.length) { win(); return; }
+    let dx = dir * 12;
+    const minX = Math.min(...alive.map(a => a.x));
+    const maxX = Math.max(...alive.map(a => a.x + SIZE));
+    if (dir > 0 && maxX + dx > W - 4 || dir < 0 && minX + dx < 4) { dir *= -1; moveDown(); }
+    else alive.forEach(a => { a.x += dx; });
+    moveSpeed += 0.04;
+  }
+  // alien shoot
+  rainT += 16;
+  if (rainT > 700 + Math.random() * 1500 && aliens.some(a => a.alive)) {
+    rainT = 0;
+    const alive = aliens.filter(a => a.alive);
+    const a = alive[Math.floor(Math.random() * alive.length)];
+    aBullets.push({ x: a.x + SIZE / 2 - 2, y: a.y + SIZE, vy: 3.5 + Math.random() * 1.5 });
+  }
+  for (let i = aBullets.length - 1; i >= 0; i--) {
+    const b = aBullets[i]; b.y += b.vy;
+    if (b.y > H) { aBullets.splice(i, 1); continue; }
+    if (b.x > player.x && b.x < player.x + player.w && b.y > player.y) {
+      aBullets.splice(i, 1); lives--; updateHud();
+      if (lives <= 0) { over(); return; }
+    }
+  }
+  // pBullets vs aliens
+  for (let i = pBullets.length - 1; i >= 0; i--) {
+    const b = pBullets[i];
+    for (const a of aliens) {
+      if (!a.alive) continue;
+      if (b.x > a.x && b.x < a.x + SIZE && b.y > a.y && b.y < a.y + SIZE) {
+        a.alive = false; pBullets.splice(i, 1); killCount++;
+        score += 10; document.getElementById('score').textContent = score; document.getElementById('aliens').textContent = aliens.filter(a => a.alive).length;
+        break;
+      }
+    }
+  }
+  // player vs alien (touch)
+  for (const a of aliens) {
+    if (!a.alive) continue;
+    if (a.x + SIZE - 6 > player.x + 4 && a.x < player.x + player.w - 4 && a.y + SIZE > player.y) {
+      lives--; updateHud();
+      if (lives <= 0) { over(); return; }
+      // respawn alien lower
+      a.y = Math.min(a.y + 20, player.y - SIZE - 6);
+    }
+  }
+  if (!aliens.some(a => a.alive)) { win(); return; }
+  draw();
+  raf = requestAnimationFrame(loop);
+}
+function moveDown() { aliens.filter(a => a.alive).forEach(a => { a.y += 18; }); }
+function win() { running = false; clearInterval(null); msgEl().innerHTML = '<span class="good">🎉 You cleared the fleet! Score ' + score + '</span>'; }
+function over() { running = false; msgEl().innerHTML = '<span class="bad">Game over — score ' + score + '</span>'; }
+function updateHud() { document.getElementById('lives').textContent = lives; document.getElementById('aliens').textContent = aliens.filter(a => a.alive).length; }
+let keys = {};
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  for (let i = 0; i < 40; i++) ctx.fillRect((i * 97) % W, (i * 53) % H, 2, 2);
+  for (const a of aliens) {
+    if (!a.alive) continue;
+    ctx.fillStyle = a.color;
+    ctx.beginPath(); ctx.roundRect(a.x, a.y, SIZE, SIZE, 8); ctx.fill();
+    ctx.fillStyle = '#0b1220';
+    ctx.beginPath(); ctx.arc(a.x + SIZE / 2 - 7, a.y + SIZE / 2, 4, 0, 7); ctx.arc(a.x + SIZE / 2 + 7, a.y + SIZE / 2, 4, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#fbbf24';
+  for (const b of pBullets) ctx.fillRect(b.x - 2, b.y - 8, 4, 8);
+  ctx.fillStyle = '#fb7185';
+  for (const b of aBullets) ctx.fillRect(b.x - 2, b.y - 8, 4, 8);
+  ctx.fillStyle = '#34d399';
+  ctx.beginPath(); ctx.moveTo(player.x + player.w / 2, player.y); ctx.lineTo(player.x + player.w, player.y + player.h); ctx.lineTo(player.x, player.y + player.h); ctx.closePath(); ctx.fill();
+}
+document.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if ((e.key === ' ' || e.code === 'Space') && running) {
+    pBullets.push({ x: player.x + player.w / 2, y: player.y - 4 });
+    e.preventDefault();
+  }
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+document.getElementById('start').addEventListener('click', start);
+reset();
+</script>
+</body>
+</html>

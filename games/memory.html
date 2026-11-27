@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Memory Match">
+<meta name="game:description" content="Find all the pairs before time runs low.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Memory Match</title>
+<style>
+.board { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; max-width: 420px; margin: 0 auto; }
+.card-flip { aspect-ratio: 1; border-radius: 12px; border: none; cursor: pointer; font-size: 2.1rem; transition: transform .25s ease, background .25s ease; background: linear-gradient(135deg,#2563eb,#7c3aed); }
+.card-flip span { display: block; transform: scale(0); transition: transform .25s ease; }
+.card-flip.flipped, .card-flip.matched { background: #1e293b; }
+.card-flip.flipped span, .card-flip.matched span { transform: scale(1); }
+.card-flip.matched { border: 2px solid #34d399; background: #123c2b; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Memory Match</h1>
+  <p class="subtitle">Find all pairs. Flip carefully.</p>
+  <div class="hud"><span>Moves <b id="moves">0</b></span><span>Pairs <b id="pairs">0</b>/8</span><span>Time <b id="time">0</b>s</span></div>
+  <div class="stage"><div class="board" id="board"></div></div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="restart">New Game</button></div>
+</div>
+<script>
+const emojis = ['🦊','🐼','🐸','🐙','🦄','🐯','🐨','🐧'];
+const board = document.getElementById('board'), msg = document.getElementById('msg');
+let cards = [], flipped = [], lock = false, moves = 0, matched = 0, timer = null, secs = 0;
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function newGame() {
+  moves = 0; matched = 0; secs = 0; flipped = []; lock = false;
+  clearInterval(timer); timer = setInterval(()=>{ secs++; document.getElementById('time').textContent = secs; },1000);
+  cards = shuffle([...emojis, ...emojis]);
+  board.innerHTML = '';
+  cards.forEach((e,i) => {
+    const b = document.createElement('button');
+    b.className = 'card-flip'; b.dataset.i = i; b.setAttribute('aria-label','Card ' + (i+1));
+    b.innerHTML = '<span>' + e + '</span>';
+    b.addEventListener('click', () => flip(b));
+    board.appendChild(b);
+  });
+  document.getElementById('moves').textContent = 0;
+  document.getElementById('pairs').textContent = 0;
+  document.getElementById('time').textContent = 0;
+  msg.innerHTML = '';
+}
+function flip(btn) {
+  if (lock) return;
+  if (btn.classList.contains('flipped') || btn.classList.contains('matched')) return;
+  btn.classList.add('flipped'); flipped.push(btn);
+  if (flipped.length === 2) {
+    moves++; document.getElementById('moves').textContent = moves;
+    lock = true;
+    const [b1,b2] = flipped;
+    if (cards[+b1.dataset.i] === cards[+b2.dataset.i]) {
+      b1.classList.add('matched'); b2.classList.add('matched');
+      matched++; document.getElementById('pairs').textContent = matched;
+      flipped = []; lock = false;
+      if (matched === 8) { clearInterval(timer); msg.innerHTML = '<span class="good">Solved! ' + moves + ' moves in ' + secs + 's</span>'; }
+    } else {
+      setTimeout(() => { b1.classList.remove('flipped'); b2.classList.remove('flipped'); flipped = []; lock = false; }, 800);
+    }
+  }
+}
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script>
+</body>
+</html>

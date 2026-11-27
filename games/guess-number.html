@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Guess the Number">
+<meta name="game:description" content="Think of a number 1–100. You'll get hints.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Guess the Number</title>
+<style>
+.num-input { font-size:1.4rem; width:120px; text-align:center; padding:.5rem; border-radius:10px; border:1px solid #334155; background:#0b1220; color:var(--text); margin:.75rem 0; }
+.range { color:var(--muted); font-size:.9rem; margin-bottom:.5rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Guess the Number</h1>
+  <p class="subtitle">I'm thinking of a number between 1 and 100.</p>
+  <div class="hud"><span>Attempts <b id="attempts">0</b></span><span>Best <b id="best">—</b></span></div>
+  <div class="stage">
+    <div class="range">Range: 1 – 100</div>
+    <input class="num-input" id="guess" type="number" min="1" max="100" value="50">
+    <div class="msg" id="msg">Make your first guess</div>
+    <div class="row"><button class="btn" id="guessBtn">Guess</button><button class="btn alt" id="restart">New Number</button></div>
+  </div>
+</div>
+<script>
+const guessEl = document.getElementById('guess'), msg = document.getElementById('msg'), attemptsEl = document.getElementById('attempts'), bestEl = document.getElementById('best');
+let target = 0, attempts = 0, finished = false, best = +(localStorage.getItem('guess-best') || 0);
+bestEl.textContent = best ? best : '—';
+function newGame() {
+  target = 1 + Math.floor(Math.random() * 100);
+  attempts = 0; finished = false;
+  attemptsEl.textContent = '0';
+  msg.textContent = 'Make your first guess';
+  guessEl.value = 50; guessEl.focus();
+}
+function guess() {
+  if (finished) return;
+  const v = parseInt(guessEl.value, 10);
+  if (isNaN(v) || v < 1 || v > 100) { msg.innerHTML = '<span class="bad">Enter 1–100</span>'; return; }
+  attempts++; attemptsEl.textContent = attempts;
+  if (v === target) {
+    finished = true;
+    msg.innerHTML = '<span class="good">🎉 Correct! ' + target + ' in ' + attempts + ' attempts</span>';
+    if (!best || attempts < best) { best = attempts; localStorage.setItem('guess-best', best); bestEl.textContent = best; }
+  } else if (v < target) msg.innerHTML = '<span class="bad">Higher</span>';
+  else msg.innerHTML = '<span class="bad">Lower</span>';
+}
+document.getElementById('guessBtn').addEventListener('click', guess);
+guessEl.addEventListener('keydown', e => { if (e.key === 'Enter') guess(); });
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script>
+</body>
+</html>

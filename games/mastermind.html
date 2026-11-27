@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Mastermind">
+<meta name="game:description" content="Crack the 4-color code in 6 guesses.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Mastermind</title>
+<style>
+.rows { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.row-guess { display: flex; align-items: center; gap: 10px; }
+.peg { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #334155; background: #0b1220; cursor: pointer; transition: transform .05s; }
+.peg:active { transform: scale(.9); }
+.peg.filled { border-color: rgba(255,255,255,.4); }
+.feedback { display: flex; gap: 6px; min-width: 96px; justify-content: flex-start; font-size: 1.1rem; }
+.peg-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #334155; }
+.peg-dot.hit { background: #34d399; border-color: #34d399; }
+.peg-dot.near { background: #fbbf24; border-color: #fbbf24; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Mastermind</h1>
+  <p class="subtitle">The AI holds a 4-color code. Click pegs to cycle colors, then guess. Feedback = ■ exact · ▲ right-color-wrong-position</p>
+  <div class="hud"><span>Turns <b id="turns">0</b>/6</span><span>Wins <b id="wins">0</b></span></div>
+  <div class="stage">
+    <div class="rows" id="rows"></div>
+    <div class="msg" id="msg" style="margin-top: 1rem;"></div>
+  </div>
+  <div class="row"><button class="btn" id="guessBtn">Guess</button><button class="btn alt" id="restart">New Code</button></div>
+</div>
+<script>
+const COLORS = ['#38bdf8', '#f472b6', '#34d399', '#fbbf24'];
+const MAX_TURNS = 6;
+const rowsEl = document.getElementById('rows'), msg = document.getElementById('msg'), turnsEl = document.getElementById('turns'), winsEl = document.getElementById('wins');
+let code, guesses, currentGuess, turn, finished, wins = +(localStorage.getItem('masters-wins') || 0);
+winsEl.textContent = wins;
+function newGame() {
+  code = Array.from({ length: 4 }, () => COLORS[Math.floor(Math.random() * COLORS.length)]);
+  guesses = []; currentGuess = []; turn = 0; finished = false;
+  turnsEl.textContent = '0'; msg.innerHTML = '';
+  render();
+}
+function render() {
+  rowsEl.innerHTML = '';
+  for (let t = 0; t < turn; t++) {
+    rowsEl.appendChild(makeRow(guesses[t], true));
+  }
+  if (!finished) rowsEl.appendChild(makeRow(currentGuess, false));
+}
+function makeRow(g, past) {
+  const row = document.createElement('div'); row.className = 'row-guess';
+  for (let i = 0; i < 4; i++) {
+    const peg = document.createElement('button');
+    peg.className = 'peg';
+    peg.style.background = past ? g[i] : (currentGuess[i] || '#334155');
+    if (!past) peg.addEventListener('click', () => cycle(i));
+    row.appendChild(peg);
+  }
+  const fb = document.createElement('div'); fb.className = 'feedback';
+  if (past) {
+    const r = feedback(code, g);
+    for (let i = 0; i < r.hit; i++) { const d = document.createElement('span'); d.className = 'peg-dot hit'; fb.appendChild(d); }
+    for (let i = 0; i < r.near; i++) { const d = document.createElement('span'); d.className = 'peg-dot near'; fb.appendChild(d); }
+  }
+  row.appendChild(fb);
+  return row;
+}
+function cycle(i) {
+  if (finished) return;
+  const cur = currentGuess[i] ? COLORS.indexOf(currentGuess[i]) : -1;
+  currentGuess[i] = COLORS[(cur + 1) % COLORS.length];
+  render();
+}
+function feedback(secret, guessArr) {
+  let hit = 0;
+  const remS = [...secret], remG = [...guessArr];
+  for (let i = 0; i < 4; i++) if (secret[i] === guessArr[i]) { hit++; remS.splice(remS.indexOf(secret[i]), 1); remG.splice(remG.indexOf(guessArr[i]), 1); }
+  let near = 0;
+  for (const g of remG) { const j = remS.indexOf(g); if (j >= 0) { near++; remS.splice(j, 1); } }
+  return { hit, near };
+}
+function guessSubmit() {
+  if (finished || currentGuess.some(g => !g)) { msg.innerHTML = '<span class="bad">Fill all pegs first</span>'; return; }
+  const guessArr = [...currentGuess];
+  guesses.push(guessArr); turn++;
+  currentGuess = [];
+  const r = feedback(code, guessArr);
+  render();
+  turnsEl.textContent = turn;
+  if (r.hit === 4) {
+    finished = true; wins++; localStorage.setItem('masters-wins', wins); winsEl.textContent = wins;
+    msg.innerHTML = '<span class="good">🎉 Cracked it in ' + turn + ' turn' + (turn > 1 ? 's' : '') + '!</span>';
+  } else if (turn >= MAX_TURNS) {
+    finished = true;
+    msg.innerHTML = '<span class="bad">Out of turns — the code was ' + code.map(c => '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:' + c + ';vertical-align:middle"></span>').join('') + '</span>';
+  } else {
+    msg.innerHTML = '<span>Turns left: ' + (MAX_TURNS - turn) + '</span>';
+  }
+}
+document.getElementById('guessBtn').addEventListener('click', guessSubmit);
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script>
+</body>
+</html>

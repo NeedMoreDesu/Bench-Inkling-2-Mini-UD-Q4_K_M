@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Beat Stomper">
+<meta name="game:description" content="Click the moment the ring hits the target circle.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Beat Stomper</title>
+<style>
+.ring-stage { position: relative; width: 280px; height: 280px; margin: 1.5rem auto; }
+.target { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; border-radius: 50%; transform: translate(-50%, -50%); border: 4px solid #fbbf24; pointer-events: none; }
+.pulse { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; border-radius: 50%; background: #f472b6; transform: translate(-50%, -50%); transition: none; pointer-events: none; }
+.hit-glow { box-shadow: 0 0 40px 6px rgba(251,191,36,.7); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Beat Stomper</h1>
+  <p class="subtitle">The pink ring shrinks toward the gold target. Click when it matches.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Streak <b id="streak">0</b></span><span>Hits <b id="hits">0</b>/10</span></div>
+  <div class="stage">
+    <div class="ring-stage" id="stage">
+      <div class="target"></div>
+      <div class="pulse" id="pulse"></div>
+    </div>
+  </div>
+  <div class="msg" id="msg">Loading rhythm…</div>
+  <div class="row"><button class="btn" id="restart">New Beat</button><button class="btn alt" id="tap">Tap!</button></div>
+</div>
+<script>
+const stage = document.getElementById('stage'), pulse = document.getElementById('pulse');
+const scoreEl = document.getElementById('score'), streakEl = document.getElementById('streak'), hitsEl = document.getElementById('hits');
+const msg = document.getElementById('msg');
+let score = 0, streak = 0, hits = 0, running = false, raf = null, startT = 0, lastCycle = 0;
+const CYCLE = 900;
+function reset() {
+  score = 0; streak = 0; hits = 0; running = false; cancelAnimationFrame(raf);
+  scoreEl.textContent = '0'; streakEl.textContent = '0'; hitsEl.textContent = '0/10';
+  msg.textContent = 'Loading rhythm…';
+  pulse.style.width = '20px'; pulse.style.height = '20px';
+  start();
+}
+function start() {
+  running = true; startT = performance.now() + 100; lastCycle = 0;
+  msg.innerHTML = '<span class="good">Click when the ring meets the target!</span>';
+  raf = requestAnimationFrame(loop);
+}
+function loop(t) {
+  if (!running) return;
+  const phase = ((t - startT) % CYCLE) / CYCLE;
+  const size = 20 + phase * 320;
+  pulse.style.width = size + 'px'; pulse.style.height = size + 'px';
+  pulse.style.opacity = String(Math.max(0, 1 - phase * 0.35));
+  raf = requestAnimationFrame(loop);
+}
+function tap() {
+  if (!running) return;
+  const phase = ((performance.now() - startT) % CYCLE) / CYCLE;
+  const size = 20 + phase * 320;
+  const target = 120;
+  const diff = Math.abs(size - target);
+  if (diff < 18) {
+    // Perfect
+    score += 10; streak++; hits++;
+    msg.innerHTML = '<span class="good">Perfect! +10</span>';
+    stage.classList.add('hit-glow');
+    setTimeout(() => stage.classList.remove('hit-glow'), 180);
+  } else if (diff < 50) {
+    score += 4; streak = Math.max(0, streak);
+    msg.innerHTML = '<span class="good">Good +4</span>';
+  } else {
+    streak = 0;
+    msg.innerHTML = '<span class="bad">Miss</span>';
+  }
+  if (diff < 18 || diff < 50) {
+    // restart pulse phase on hit for rhythm flow
+    startT = performance.now();
+  }
+  scoreEl.textContent = score; streakEl.textContent = streak; hitsEl.textContent = hits + '/10';
+  if (hits >= 10) {
+    running = false; cancelAnimationFrame(raf);
+    msg.innerHTML = '<span class="good">🎉 10/10! Final score ' + score + '</span>';
+  }
+}
+stage.addEventListener('click', tap);
+document.getElementById('tap').addEventListener('click', tap);
+document.getElementById('restart').addEventListener('click', reset);
+reset();
+</script>
+</body>
+</html>

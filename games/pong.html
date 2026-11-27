@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Pong">
+<meta name="game:description" content="Retro arcade duel against the house.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Pong</title>
+<style>canvas { border-radius: 12px; }</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Pong</h1>
+  <p class="subtitle">Move the paddle with your mouse or the mouse/arrow keys.</p>
+  <div class="hud"><span>You <b id="p">0</b></span><span>AI <b id="a">0</b></span></div>
+  <div class="stage"><canvas id="cv" width="640" height="400"></canvas></div>
+  <div class="msg" id="msg">Press Start to play</div>
+  <div class="row"><button class="btn" id="start">Start</button></div>
+</div>
+<script>
+const W=640,H=400,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let ball,p,pl,plY,msg,running=false,pScore=0,aScore=0,raf=null;
+const P_W=12,P_H=72,P_SPD=420;
+function reset(){ ball={x:W/2,y:H/2,vx:5*(Math.random()<.5?-1:1),vy:3*(Math.random()<.5?-1:1),r:8}; pl={x:14,w:P_W,h:P_H,y:H/2-P_H/2}; a={x:W-14-P_W,w:P_W,h:P_H,y:H/2-P_H/2}; }
+let a=null;
+function paddleY(e){ const r=cv.getBoundingClientRect(); return (e.clientY-r.top)*(H/r.height)-P_H/2; }
+reset();
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.setLineDash([8,10]); ctx.strokeStyle='#334155'; ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='#e2e8f0'; ctx.fillRect(pl.x,pl.y,pl.w,pl.h); ctx.fillRect(a.x,a.y,a.w,a.h);
+  ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.r,0,7); ctx.fillStyle='#f472b6'; ctx.fill();
+}
+function aiMove(dt){ const target=ball.y-P_H/2; a.y += Math.sign(target-a.y)*Math.min(Math.abs(target-a.y), 300*dt); }
+let last=0;
+function loop(ts){
+  if(!running) return;
+  const dt=Math.min(0.033,(ts-last)/1000||0.016); last=ts;
+  ball.x+=ball.vx*dt*60/1.6; ball.y+=ball.vy*dt*60/1.6;
+  ball.vx*=1.0004; ball.vy*=1.0004;
+  if(ball.y<ball.r||ball.y>H-ball.r) ball.vy*=-1;
+  if(ball.x-ball.r<pl.x+pl.w && ball.x>pl.x && ball.y>pl.y && ball.y<pl.y+pl.h && ball.vx<0){
+    ball.vx=Math.abs(ball.vx)*1.04; ball.vy+=(ball.y-(pl.y+pl.h/2))*0.045;
+  }
+  if(ball.x+ball.r>a.x && ball.x<a.x+a.w && ball.y>a.y && ball.y<a.y+a.h && ball.vx>0){
+    ball.vx=-Math.abs(ball.vx)*1.04; ball.vy+=(ball.y-(a.y+a.h/2))*0.045;
+  }
+  aiMove(dt);
+  if(ball.x<0){ aScore++; document.getElementById('a').textContent=aScore; reset(); }
+  else if(ball.x>W){ pScore++; document.getElementById('p').textContent=pScore; reset(); }
+  draw(); raf=requestAnimationFrame(loop);
+}
+function start(){ pScore=0;aScore=0; document.getElementById('p').textContent='0'; document.getElementById('a').textContent='0'; reset(); running=true; last=performance.now(); document.getElementById('msg').textContent=''; raf=requestAnimationFrame(loop); }
+document.getElementById('start').addEventListener('click', start);
+let keys={};
+document.addEventListener('keydown',e=>{keys[e.key]=true; if(['ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();});
+document.addEventListener('keyup',e=>{keys[e.key]=false;});
+cv.addEventListener('mousemove',e=>{pl.y=Math.max(0,Math.min(H-P_H,paddleY(e)));});
+cv.addEventListener('touchmove',e=>{e.preventDefault(); pl.y=Math.max(0,Math.min(H-P_H,paddleY(e.touches[0])));},{passive:false});
+(function keysLoop(){ if(running){ if(keys['ArrowUp'])pl.y=Math.max(0,pl.y-7); if(keys['ArrowDown'])pl.y=Math.min(H-P_H,pl.y+7); } requestAnimationFrame(keysLoop); })();
+draw();
+</script>
+</body>
+</html>

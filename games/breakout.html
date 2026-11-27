@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Breakout">
+<meta name="game:description" content="Brick-smashing paddle arcade.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Breakout</title>
+<style>canvas { border-radius: 12px; cursor: crosshair; }</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Breakout</h1>
+  <p class="subtitle">Smash every brick. Arrow keys / mouse to move.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Lives <b id="lives">3</b></span></div>
+  <div class="stage"><canvas id="cv" width="480" height="360"></canvas></div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="start">Start</button></div>
+</div>
+<script>
+const W = 480, H = 360, ROWS = 5, COLS = 8;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let ball, paddle, bricks, score, lives, running, raf = null, keys = {};
+const P_W = 90, P_H = 10;
+const colors = ['#fb7185', '#fb923c', '#fbbf24', '#34d399', '#38bdf8'];
+function build() {
+  bricks = [];
+  const bw = (W - 20 * (COLS - 1)) / COLS, bh = 24, gap = 20;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    bricks.push({ x: 10 + c * (bw + gap), y: 10 + r * (bh + 6), w: bw, h: bh, color: colors[r], alive: true });
+  }
+}
+function reset() {
+  build();
+  ball = { x: W / 2, y: H - 60, vx: 3.4 * (Math.random() < .5 ? -1 : 1), vy: -3.4, r: 7 };
+  paddle = { x: W / 2 - P_W / 2, y: H - 26 };
+}
+function start() {
+  score = 0; lives = 3; running = true;
+  document.getElementById('score').textContent = '0';
+  document.getElementById('lives').textContent = '3';
+  document.getElementById('msg').innerHTML = '';
+  reset();
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+}
+function loop() {
+  if (!running) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, W, H);
+  if (keys['ArrowLeft']) paddle.x = Math.max(0, paddle.x - 6);
+  if (keys['ArrowRight']) paddle.x = Math.min(W - P_W, paddle.x + 6);
+  ball.x += ball.vx; ball.y += ball.vy;
+  if (ball.x < ball.r || ball.x > W - ball.r) ball.vx *= -1;
+  if (ball.y < ball.r) ball.vy *= -1;
+  if (ball.y > H + ball.r) {
+    lives--; document.getElementById('lives').textContent = lives;
+    if (lives <= 0) { running = false; msg(); return; }
+    reset(); return;
+  }
+  if (ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + P_H && ball.x > paddle.x && ball.x < paddle.x + P_W && ball.vy > 0) {
+    const t = (ball.x - (paddle.x + P_W / 2)) / (P_W / 2);
+    ball.vx = 4.6 * t; ball.vy = -Math.max(1.6, Math.abs(ball.vy) * 1.05);
+  }
+  for (const b of bricks) {
+    if (!b.alive) continue;
+    if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+      b.alive = false; score += 25;
+      document.getElementById('score').textContent = score;
+      ball.vy *= -1;
+      break;
+    }
+  }
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(0, paddle.y - 1, W, 1);
+  ctx.fillStyle = '#38bdf8'; ctx.fillRect(paddle.x, paddle.y, P_W, P_H);
+  ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill();
+  for (const b of bricks) { if (!b.alive) continue; ctx.fillStyle = b.color; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 4); ctx.fill(); }
+  if (bricks.every(b => !b.alive)) {
+    running = false; document.getElementById('msg').innerHTML = '<span class="good">You cleared the board! Score ' + score + '</span>';
+    return;
+  }
+  raf = requestAnimationFrame(loop);
+}
+function msg() { document.getElementById('msg').innerHTML = '<span class="bad">Game over — score ' + score + '</span>'; }
+document.getElementById('start').addEventListener('click', start);
+document.addEventListener('keydown', e => { keys[e.key] = true; });
+document.addEventListener('keyup', e => { keys[e.key] = false; });
+cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); paddle.x = Math.max(0, Math.min(W - P_W, (e.clientX - r.left) * (W / r.width) - P_W / 2)); });
+cv.addEventListener('touchmove', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); paddle.x = Math.max(0, Math.min(W - P_W, (e.touches[0].clientX - r.left) * (W / r.width) - P_W / 2)); }, { passive: false });
+reset();
+</script>
+</body>
+</html>

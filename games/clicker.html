@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Coin Clicker">
+<meta name="game:description" content="Click to earn, buy upgrades, go infinite.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Coin Clicker</title>
+<style>
+.coin-btn { width: 180px; height: 180px; border-radius: 50%; border: none; font-size: 3rem; cursor: pointer; background: radial-gradient(circle at 35% 35%, #fde68a, #f59e0b 55%, #b45309); color: #451a03; box-shadow: 0 10px 24px rgba(245,158,11,.35); transition: transform .08s ease; }
+.coin-btn:active { transform: scale(.92); }
+.upgrades { display: grid; gap: .6rem; max-width: 420px; margin: 1rem auto 0; text-align: left; }
+.upgrade { display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: var(--panel-2, #273449); border: 1px solid #334155; border-radius: 10px; padding: .6rem .8rem; }
+.upgrade button { background: #334155; color: var(--text); border: none; border-radius: 8px; padding: .4rem .8rem; cursor: pointer; font-weight: 700; }
+.upgrade button:disabled { opacity: .45; cursor: not-allowed; }
+.big-num { font-size: 2.6rem; font-weight: 800; color: #fbbf24; margin: 1rem 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Coin Clicker</h1>
+  <p class="subtitle">Click the coin. Buy upgrades. Infinite.</p>
+  <div class="hud"><span>Coins <b id="coins">0</b></span><span>Per sec <b id="rate">0</b></span></div>
+  <div class="stage">
+    <button class="coin-btn" id="coin" aria-label="Click to earn">🪙</button>
+    <div class="big-num" id="zoom">0</div>
+  </div>
+  <div class="upgrades" id="upgrades"></div>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+let coins = 0, clickPower = 1, totalEarned = 0;
+const upgrades = [
+  { id:'cursor', name:'Cursor', cost:15, rate:1, desc:'+1/sec' },
+  { id:'factory', name:'Factory', cost:100, rate:6, desc:'+6/sec' },
+  { id:'lab', name:'Laboratory', cost:750, rate:30, desc:'+30/sec' },
+  { id:'empire', name:'Empire', cost:5000, rate:150, desc:'+150/sec' },
+  { id:'portal', name:'Portal', cost:50000, rate:800, desc:'+800/sec' },
+];
+upgrades.forEach(u => { u.lvl = 0; u.cost = u.baseCost || u.cost; });
+const coinsEl = document.getElementById('coins'), rateEl = document.getElementById('rate'), zoomEl = document.getElementById('zoom'), msg = document.getElementById('msg');
+const upList = document.getElementById('upgrades');
+function fmt(n) {
+  if (n < 1000) return String(Math.floor(n));
+  const suf = ['k','M','B','T']; let v = n, i = -1;
+  while (v >= 1000 && i < suf.length - 1) { v /= 1000; i++; }
+  return v.toFixed(1) + suf[i];
+}
+function totalRate() { return upgrades.reduce((s, u) => s + u.rate * u.lvl, 0); }
+function renderUpgrades() {
+  upList.innerHTML = '';
+  upgrades.forEach((u, idx) => {
+    const div = document.createElement('div'); div.className = 'upgrade';
+    div.innerHTML = '<div><b>' + u.name + '</b> <span style="color:var(--muted)">x' + u.lvl + '</span><br><small style="color:var(--muted)">' + u.desc + '</small></div>';
+    const btn = document.createElement('button');
+    btn.textContent = '🪙 ' + fmt(u.cost);
+    btn.disabled = coins < u.cost;
+    btn.addEventListener('click', () => buy(idx));
+    div.appendChild(btn); upList.appendChild(div);
+  });
+}
+function buy(i) {
+  const u = upgrades[i];
+  if (coins < u.cost) return;
+  coins -= u.cost; u.cost = Math.ceil(u.cost * 1.18); u.lvl++;
+  render(true);
+}
+function render(changedUpg) {
+  coinsEl.textContent = fmt(coins);
+  rateEl.textContent = fmt(totalRate());
+  zoomEl.textContent = fmt(coins);
+  document.getElementById('zoom').textContent = fmt(coins);
+  if (changedUpg) renderUpgrades();
+}
+function loop() {
+  coins += totalRate() / 10; totalEarned += totalRate() / 10;
+  render(false);
+  renderUpgrades();
+}
+const coinBtn = document.getElementById('coin');
+coinBtn.addEventListener('click', () => { coins += clickPower; totalEarned += clickPower; render(true); });
+coinBtn.addEventListener('mousedown', () => {
+  const t = setInterval(() => { coins += clickPower; render(false); renderUpgrades(); }, 120);
+  const stop = () => { clearInterval(t); window.removeEventListener('mouseup', stop); };
+  window.addEventListener('mouseup', stop);
+});
+setInterval(loop, 100);
+render(true);
+</script>
+</body>
+</html>

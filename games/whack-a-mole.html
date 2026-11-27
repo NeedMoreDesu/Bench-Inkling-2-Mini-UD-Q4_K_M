@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Whack-a-Mole">
+<meta name="game:description" content="30 seconds of frantic whacking.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Whack-a-Mole</title>
+<style>
+.holes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; max-width: 360px; margin: 0 auto; }
+.hole { aspect-ratio: 1; border-radius: 14px; border: 2px solid #1f2b3f; background: linear-gradient(180deg,#1e293b,#0b1220); font-size: 2.4rem; cursor: pointer; position: relative; overflow: hidden; transition: transform .1s ease, border-color .1s ease; }
+.hole span { display: block; transform: translateY(90%); transition: transform .18s ease; }
+.hole.pop { border-color: #34d399; box-shadow: inset 0 0 22px rgba(52,211,153,.25); }
+.hole.pop span { transform: translateY(0%); }
+.hole.hit { border-color: #38bdf8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Whack-a-Mole</h1>
+  <p class="subtitle">Click the moles before they hide. 30 seconds.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Time <b id="time">30</b>s</span></div>
+  <div class="stage"><div class="holes" id="holes"></div></div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="restart">Start</button></div>
+</div>
+<script>
+const holesEl = document.getElementById('holes'), scoreEl = document.getElementById('score'), timeEl = document.getElementById('time'), msg = document.getElementById('msg');
+const moles = ['🐹','🐭','🐀','🐰','🦉','🐸','🦈','🐊'];
+let score = 0, timeLeft = 30, running = false, active = -1, holeHide = null, tickTimer = null, hookSet = false;
+const holeButtons = [];
+for (let i = 0; i < 9; i++) {
+  const b = document.createElement('button');
+  b.className = 'hole';
+  b.innerHTML = '<span>🐹</span>';
+  b.addEventListener('click', () => hit(i));
+  holesEl.appendChild(b); holeButtons.push(b);
+}
+function elapsed() { return 30 - timeLeft; }
+function moleMs() { return Math.max(230, 650 - elapsed() * 13); }
+function show(i) { active = i; const b = holeButtons[i]; b.querySelector('span').textContent = moles[Math.floor(Math.random()*moles.length)]; b.classList.add('pop'); }
+function hide() { if (active >= 0) holeButtons[active].classList.remove('pop'); active = -1; }
+function hit(i) {
+  if (!running || active !== i) return;
+  const b = holeButtons[i]; b.classList.add('hit');
+  setTimeout(() => b.classList.remove('hit'), 150);
+  score++; scoreEl.textContent = score;
+  hide();
+  clearTimeout(holeHide);
+  tickTimer = setTimeout(schedule, 90);
+}
+function schedule() {
+  if (!running) return;
+  clearTimeout(holeHide);
+  const i = Math.floor(Math.random() * 9);
+  show(i);
+  holeHide = setTimeout(() => { hide(); if (running) schedule(); }, moleMs());
+}
+function start() {
+  score = 0; timeLeft = 30; running = true; active = -1;
+  scoreEl.textContent = '0'; timeEl.textContent = '30'; msg.innerHTML = '';
+  holeButtons.forEach(b => b.classList.remove('pop','hit'));
+  clearInterval(tickTimer); clearTimeout(holeHide);
+  tickTimer = setInterval(() => { timeLeft--; timeEl.textContent = timeLeft; if (timeLeft <= 0) end(); }, 1000);
+  schedule();
+}
+function end() {
+  running = false; clearInterval(tickTimer); clearTimeout(holeHide); hide();
+  msg.innerHTML = '<span class="good">Time! Score: ' + score + '</span>';
+}
+document.getElementById('restart').addEventListener('click', start);
+start();
+</script>
+</body>
+</html>

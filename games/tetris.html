@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Tetris">
+<meta name="game:description" content="The falling blocks classic. Arrow keys, space to hard-drop.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Tetris</title>
+<style>
+.board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; max-width: 320px; margin: 0 auto; background: #0b1220; border: 2px solid #334155; border-radius: 12px; padding: 4px; }
+.cell { aspect-ratio: 1; border-radius: 3px; }
+.n0 { background: #0b1220; } .n1 { background: #38bdf8; } .n2 { background: #f472b6; } .n3 { background: #34d399; } .n4 { background: #fbbf24; } .n5 { background: #fb7185; } .n6 { background: #a78bfa; } .n7 { background: #fb923c; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Tetris</h1>
+  <p class="subtitle">Arrow keys / WASD to move. Space to hard-drop. R to restart.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Lines <b id="lines">0</b></span><span>Level <b id="level">1</b></span></div>
+  <div class="stage"><div class="board" id="board"></div></div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="restart">New Game</button></div>
+</div>
+<script>
+const COLS = 10, ROWS = 20;
+const boardEl = document.getElementById('board'), scoreEl = document.getElementById('score'), linesEl = document.getElementById('lines'), levelEl = document.getElementById('level'), msg = document.getElementById('msg');
+let board, piece, score, lines, level, tick, over, best = +(localStorage.getItem('tetris-best') || 0);
+const COLORS = ['', '#38bdf8', '#f472b6', '#34d399', '#fbbf24', '#fb7185', '#a78bfa', '#fb923c'];
+// Each shape is a small matrix of 1..7 colored cells
+const SHAPE_MATRICES = [
+  { c: 1, m: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]] },
+  { c: 2, m: [[0,0,0,0],[0,2,2,0],[0,2,2,0],[0,0,0,0]] },
+  { c: 3, m: [[0,3,0],[3,3,3],[0,0,0]] },
+  { c: 4, m: [[0,4,0],[0,4,4],[4,4,0]] },
+  { c: 5, m: [[0,5,5],[5,5,0],[0,0,0]] },
+  { c: 6, m: [[6,0,0],[6,6,6],[0,0,0]] },
+  { c: 7, m: [[0,0,7],[7,7,7],[0,0,0]] }
+];
+function emptyBoard() {
+  const b = [];
+  for (let r = 0; r < ROWS; r++) { b.push(Array(COLS).fill(0)); }
+  return b;
+}
+function newPiece() {
+  const idx = Math.floor(Math.random() * SHAPE_MATRICES.length);
+  const mat = SHAPE_MATRICES[idx].m.map(row => [...row]);
+  piece = { color: SHAPE_MATRICES[idx].c, m: mat, x: Math.floor((COLS - mat[0].length) / 2), y: 0 };
+  if (collides(piece.m, piece.x, piece.y)) { over = true; clearInterval(tick); msg.innerHTML = '<span class="bad">Game over!</span>'; }
+}
+function collides(m, px, py) {
+  for (let r = 0; r < m.length; r++) for (let c = 0; c < m[r].length; c++) {
+    if (!m[r][c]) continue;
+    const bx = px + c, by = py + r;
+    if (bx < 0 || bx >= COLS || by >= ROWS) return true;
+    if (by >= 0 && board[by][bx]) return true;
+  }
+  return false;
+}
+function rotate(m) {
+  const rows = m.length, cols = m[0].length;
+  const out = [];
+  for (let c = 0; c < cols; c++) {
+    const row = [];
+    for (let r = rows - 1; r >= 0; r--) row.push(m[r][c]);
+    out.push(row);
+  }
+  return out;
+}
+function placePiece() {
+  for (let r = 0; r < piece.m.length; r++) for (let c = 0; c < piece.m[r].length; c++) {
+    if (piece.m[r][c]) {
+      const bx = piece.x + c, by = piece.y + r;
+      if (by >= 0) board[by][bx] = piece.m[r][c];
+    }
+  }
+  clearLines();
+  newPiece();
+}
+function clearLines() {
+  let cleared = 0;
+  for (let r = ROWS - 1; r >= 0; r--) {
+    if (board[r].every(v => v)) { board.splice(r, 1); board.unshift(Array(COLS).fill(0)); cleared++; r++; }
+  }
+  if (cleared) {
+    lines += cleared;
+    score += [0, 100, 300, 500, 800][Math.min(cleared, 4)] * level;
+    level = 1 + Math.floor(lines / 10);
+    clearInterval(tick);
+    tick = setInterval(tickDown, Math.max(700 - (level - 1) * 70, 120));
+    if (lines > 0 && score > best) { best = score; localStorage.setItem('tetris-best', best); }
+  }
+}
+function tickDown() {
+  if (over) return;
+  if (!collides(piece.m, piece.x, piece.y + 1)) { piece.y++; }
+  else placePiece();
+  render();
+}
+function render() {
+  boardEl.innerHTML = '';
+  const copy = board.map(row => [...row]);
+  if (piece && !over) {
+    for (let r = 0; r < piece.m.length; r++) for (let c = 0; c < piece.m[r].length; c++) {
+      if (piece.m[r][c]) {
+        const by = piece.y + r, bx = piece.x + c;
+        if (by >= 0 && by < ROWS && bx >= 0 && bx < COLS) copy[by][bx] = piece.m[r][c];
+      }
+    }
+  }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const d = document.createElement('div');
+    d.className = 'cell n' + copy[r][c];
+    boardEl.appendChild(d);
+  }
+  scoreEl.textContent = score; linesEl.textContent = lines; levelEl.textContent = level;
+}
+function move(dx, dy) { if (!collides(piece.m, piece.x + dx, piece.y + dy)) { piece.x += dx; piece.y += dy; render(); return true; } return false; }
+function rotatePiece() { const rot = rotate(piece.m); if (!collides(rot, piece.x, piece.y)) { piece.m = rot; render(); } else { // wall kick
+    if (!collides(rot, piece.x - 1, piece.y)) { piece.m = rot; piece.x--; render(); }
+    else if (!collides(rot, piece.x + 1, piece.y)) { piece.m = rot; piece.x++; render(); } } }
+function hardDrop() {
+  while (!collides(piece.m, piece.x, piece.y + 1)) { piece.y++; score += 2; }
+  render(); placePiece();
+}
+document.addEventListener('keydown', e => {
+  if (over) return;
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { move(-1, 0); e.preventDefault(); }
+  else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { move(1, 0); e.preventDefault(); }
+  else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { move(0, 1); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { rotatePiece(); e.preventDefault(); }
+  else if (e.key === ' ') { hardDrop(); e.preventDefault(); }
+  else if (e.key === 'r' || e.key === 'R') { newGame(); }
+});
+function newGame() {
+  board = emptyBoard(); score = 0; lines = 0; level = 1; over = false;
+  msg.innerHTML = '';
+  clearInterval(tick);
+  tick = setInterval(tickDown, 750);
+  newPiece(); render();
+}
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script>
+</body>
+</html>

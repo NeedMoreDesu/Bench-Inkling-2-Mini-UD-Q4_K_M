@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Rock Paper Scissors">
+<meta name="game:description" content="Outsmart the AI at the timeless bluff.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Rock Paper Scissors</title>
+<style>
+.moves { display: flex; gap: .75rem; justify-content: center; margin: 1rem 0; flex-wrap: wrap; }
+.move { font-size: 2.4rem; width: 110px; height: 110px; border-radius: 16px; border: 2px solid #334155; background: var(--panel-2, #273449); cursor: pointer; transition: transform .1s ease, border-color .12s ease; }
+.move:hover { transform: translateY(-3px); border-color: var(--accent); }
+.move.chosen { border-color: #34d399; transform: scale(.97); }
+.result { font-size: 1.5rem; font-weight: 700; min-height: 1.8em; margin-top: .5rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Rock Paper Scissors</h1>
+  <p class="subtitle">Pick. AI picks. Win by playing in front of it.</p>
+  <div class="hud"><span>Wins <b id="wins">0</b></span><span>Losses <b id="losses">0</b></span><span>Ties <b id="ties">0</b></span><span>Streak <b id="streak">0</b></span></div>
+  <div class="stage">
+    <div class="moves">
+      <button class="move" data-m="rock">🪨</button>
+      <button class="move" data-m="paper">📄</button>
+      <button class="move" data-m="scissors">✂️</button>
+    </div>
+    <div class="result" id="result">Choose!</div>
+    <div id="detail" style="color: var(--muted); margin-top:.4rem;"></div>
+  </div>
+  <div class="row"><button class="btn alt" id="reset">Reset</button></div>
+</div>
+<script>
+const moves = ['rock', 'paper', 'scissors'];
+const emojis = { rock: '🪨', paper: '📄', scissors: '✂️' };
+const beats = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+let wins = 0, losses = 0, ties = 0, streak = 0, bestStreak = +(localStorage.getItem('rps-best') || 0);
+const result = document.getElementById('result'), detail = document.getElementById('detail');
+document.querySelectorAll('.move').forEach(b => b.addEventListener('click', () => play(b.dataset.m)));
+function play(choice) {
+  const ai = moves[Math.floor(Math.random() * 3)];
+  let outcome;
+  if (choice === ai) { outcome = 'tie'; ties++; streak = 0; }
+  else if (beats[choice] === ai) { outcome = 'win'; wins++; streak++; }
+  else { outcome = 'loss'; losses++; streak = 0; }
+  if (streak > bestStreak) { bestStreak = streak; localStorage.setItem('rps-best', bestStreak); }
+  document.getElementById('wins').textContent = wins;
+  document.getElementById('losses').textContent = losses;
+  document.getElementById('ties').textContent = ties;
+  document.getElementById('streak').textContent = streak;
+  document.querySelectorAll('.move').forEach(b => b.classList.toggle('chosen', b.dataset.m === choice));
+  const cls = outcome === 'win' ? 'good' : outcome === 'loss' ? 'bad' : '';
+  result.innerHTML = '<span class="' + cls + '">' + (outcome === 'win' ? 'You win!' : outcome === 'loss' ? 'AI wins!' : 'Tie!') + '</span>';
+  detail.textContent = 'You: ' + emojis[choice] + '  ·  AI: ' + emojis[ai] + '  ·  Best streak: ' + bestStreak;
+}
+document.getElementById('reset').addEventListener('click', () => {
+  wins = losses = ties = streak = 0;
+  document.getElementById('wins').textContent = 0;
+  document.getElementById('losses').textContent = 0;
+  document.getElementById('ties').textContent = 0;
+  document.getElementById('streak').textContent = 0;
+  result.textContent = 'Choose!'; detail.textContent = '';
+  document.querySelectorAll('.move').forEach(b => b.classList.remove('chosen'));
+});
+</script>
+</body>
+</html>

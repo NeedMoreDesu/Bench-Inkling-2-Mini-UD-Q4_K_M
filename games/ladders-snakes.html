@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Ladders & Snakes">
+<meta name="game:description" content="Roll the dice, ride the ladders, avoid the snakes. Reach 100.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Ladders &amp; Snakes</title>
+<style>
+.board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; max-width: 520px; margin: 0 auto; background: #1e293b; border-radius: 12px; overflow: hidden; }
+.cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: .72rem; color: var(--muted); background: #0b1220; position: relative; border: 1px solid #141c2e; }
+.cell.snake { background: #3b1d27; color: #fb7185; font-size: 1.1rem; }
+.cell.ladder { background: #0f2b1f; color: #34d399; font-size: 1.1rem; }
+.cell.token { border: 2px solid #fbbf24; color: #fbbf24; font-weight: 800; }
+.dice { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 12px; background: #1e293b; border: 1px solid #334155; font-size: 2rem; margin: .75rem auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Ladders &amp; Snakes</h1>
+  <p class="subtitle">Click to roll. Climb the ladders, dodge the snakes. Reach 100.</p>
+  <div class="hud"><span>Position <b id="pos">1</b></span><span>Rolls <b id="rolls">0</b></span><span>Best <b id="best">—</b></span></div>
+  <div class="stage">
+    <div class="dice" id="dice">🎲</div>
+    <div class="board" id="board"></div>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="roll">Roll Dice</button><button class="btn alt" id="restart">Reset</button></div>
+</div>
+<script>
+const boardEl = document.getElementById('board'), diceEl = document.getElementById('dice'), msg = document.getElementById('msg');
+const posEl = document.getElementById('pos'), rollsEl = document.getElementById('rolls'), bestEl = document.getElementById('best');
+const ladders = { 4:14, 9:31, 21:42, 28:84, 36:44, 51:67, 63:81, 71:91, 80:100 };
+const snakes = { 62:19, 87:24, 57:34, 44:23, 92:53, 79:45, 82:47, 64:31, 86:84 };
+const diceFaces = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+let pos = 1, rolls = 0, over = false, best = +(localStorage.getItem('ladders-best') || 0);
+bestEl.textContent = best ? best : '—';
+function buildBoard() {
+  boardEl.innerHTML = '';
+  for (let n = 100; n >= 1; n--) {
+    const cell = document.createElement('div');
+    cell.className = 'cell'; cell.dataset.n = n;
+    let content = String(n);
+    if (ladders[n]) { cell.classList.add('ladder'); content = '🪜'; }
+    else if (snakes[n]) { cell.classList.add('snake'); content = '🐍'; }
+    cell.innerHTML = '<span>' + content + '</span>';
+    boardEl.appendChild(cell);
+  }
+}
+function mark() {
+  [...boardEl.children].forEach(c => c.classList.remove('token'));
+  const cell = boardEl.querySelector('.cell[data-n="' + pos + '"]');
+  if (cell) cell.classList.add('token');
+}
+function render() { posEl.textContent = pos; rollsEl.textContent = rolls; mark(); }
+function roll() {
+  if (over) return;
+  const d = 1 + Math.floor(Math.random() * 6);
+  rolls++; diceEl.textContent = diceFaces[d - 1];
+  let target = pos + d;
+  if (target > 100) { target = 100; }
+  let lastRule = null;
+  if (ladders[target]) { target = ladders[target]; lastRule = '🪜 Ladder!'; }
+  else if (snakes[target]) { target = snakes[target]; lastRule = '🐍 Snake!'; }
+  pos = target;
+  render();
+  if (pos === 100) {
+    over = true;
+    msg.innerHTML = '<span class="good">🎉 You reached 100 in ' + rolls + ' rolls!</span>';
+    if (!best || rolls < best) { best = rolls; localStorage.setItem('ladders-best', best); bestEl.textContent = best; }
+  } else {
+    msg.innerHTML = lastRule ? '<span class="good">' + lastRule + '</span>' : '';
+  }
+}
+document.getElementById('roll').addEventListener('click', roll);
+document.getElementById('restart').addEventListener('click', () => { pos = 1; rolls = 0; over = false; diceEl.textContent = '🎲'; msg.innerHTML = ''; render(); });
+buildBoard(); render();
+</script>
+</body>
+</html>

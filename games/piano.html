@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Piano">
+<meta name="game:description" content="Tap the keys and make music.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Piano</title>
+<style>
+.keyboard { display: flex; gap: 4px; justify-content: center; max-width: 640px; margin: 1.5rem auto; height: 260px; }
+.key { flex: 1; border-radius: 8px; border: 1px solid #334155; background: linear-gradient(180deg, #f8fafc, #cbd5e1); color: #0f172a; font-weight: 700; cursor: pointer; transition: transform .06s ease, background .1s; }
+.key:active, .key.pressed { transform: translateY(6px) scale(.97); }
+.key.white:active, .key.white.pressed { background: linear-gradient(180deg, #e2e8f0, #94a3b8); }
+.key.black { flex: .65; margin-left: -9px; margin-right: -9px; height: 160px; background: linear-gradient(180deg, #334155, #0f172a); color: #e2e8f0; z-index: 2; }
+.key.black:active, .key.black.pressed { background: #1e293b; }
+.hint { color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Piano</h1>
+  <p class="subtitle">Play a tune. Keys 1-9, 0 and Q,W,E,R,T.</p>
+  <div class="stage"><div class="keyboard" id="keyboard"></div></div>
+  <div class="hint" style="text-align:center; margin-top: 1rem;">White keys: C D E F G A B · Black keys: C# D# F# G# A# · Keys 1-9,0,L-R</div>
+</div>
+<script>
+const keyboard = document.getElementById('keyboard');
+const notes = [
+  { name: 'C4',  freq: 261.63, white: true,  label: '1' },
+  { name: 'C#4', freq: 277.18, white: false, label: 'a' },
+  { name: 'D4',  freq: 293.66, white: true,  label: '2' },
+  { name: 'D#4', freq: 311.13, white: false, label: 'w' },
+  { name: 'E4',  freq: 329.63, white: true,  label: '3' },
+  { name: 'F4',  freq: 349.23, white: true,  label: '4' },
+  { name: 'F#4', freq: 369.99, white: false, label: 'e' },
+  { name: 'G4',  freq: 392.00, white: true,  label: '5' },
+  { name: 'G#4', freq: 415.30, white: false, label: 'r' },
+  { name: 'A4',  freq: 440.00, white: true,  label: '6' },
+  { name: 'A#4', freq: 466.16, white: false, label: 't' },
+  { name: 'B4',  freq: 493.88, white: true,  label: '7' },
+  { name: 'C5',  freq: 523.25, white: true,  label: '8' },
+];
+let ctxAudio = null;
+function ensureAudio() { if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)(); return ctxAudio; }
+const keys = [];
+notes.forEach((n, i) => {
+  const b = document.createElement('button');
+  b.className = 'key ' + (n.white ? 'white' : 'black');
+  b.textContent = n.label;
+  b.dataset.i = i;
+  b.addEventListener('mousedown', () => play(i));
+  b.addEventListener('touchstart', e => { e.preventDefault(); play(i); }, { passive: false });
+  keyboard.appendChild(b); keys.push(b);
+});
+function play(i) {
+  const a = ensureAudio();
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = 'triangle'; o.frequency.value = notes[i].freq;
+  g.gain.setValueAtTime(0.35, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.55);
+  o.connect(g); g.connect(a.destination);
+  o.start(); o.stop(a.currentTime + 0.6);
+  keys[i].classList.add('pressed');
+  setTimeout(() => keys[i].classList.remove('pressed'), 180);
+}
+const keyMap = {};
+notes.forEach((n, i) => { keyMap[n.label] = i; });
+document.addEventListener('keydown', e => {
+  const i = keyMap[e.key.toLowerCase()];
+  if (i !== undefined && !e.repeat) play(i);
+});
+</script>
+</body>
+</html>

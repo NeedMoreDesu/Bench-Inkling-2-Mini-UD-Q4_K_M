@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Hangman">
+<meta name="game:description" content="Guess the word before the rope gives out.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Hangman</title>
+<style>
+.word { font-size: 2rem; letter-spacing: .4em; display: flex; gap: .35em; justify-content: center; margin: 1.5rem 0; }
+.word span { border-bottom: 3px solid #334155; min-width: 1.1em; text-align: center; }
+.wrong-letters { color: var(--muted); font-size: 1.2rem; letter-spacing: .3em; margin: .75rem 0; min-height: 1.5em; }
+.keyboard-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 560px; margin: 1rem auto 0; }
+.key { width: 42px; height: 46px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: var(--text); font-weight: 700; cursor: pointer; }
+.key:hover { background: #273449; }
+.key.used { opacity: .35; pointer-events: none; }
+.key.correct { background: #064e3b; border-color: #34d399; color: #34d399; }
+.key.wrong { background: #3b1d27; border-color: #fb7185; color: #fb7185; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Hangman</h1>
+  <p class="subtitle">You have 7 wrong letters.</p>
+  <div class="hud"><span>Attempts left <b id="tries">7</b></span><span>Won <b id="wins">0</b></span></div>
+  <div class="stage">
+    <div class="word" id="word"></div>
+    <div class="wrong-letters" id="wrong"></div>
+    <div class="keyboard-row" id="kb"></div>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="restart">New Word</button></div>
+</div>
+<script>
+const wordList = ['javascript','python','algorithm','philosophy','gravity','telescope','orchestra','symphony','adventure','cartography','galaxy','mystery','volcano','tornado','horizon','compass','harbor','meadow','summit','cascade','volcano','anchor','orbit','puzzle','pixel','nebula','aurora'];
+const wordEl = document.getElementById('word'), wrongEl = document.getElementById('wrong'), msg = document.getElementById('msg');
+const triesEl = document.getElementById('tries'), winsEl = document.getElementById('wins');
+const kb = document.getElementById('kb');
+let word, guessed, wrongs, over, wins = 0;
+const maxWrongs = 7;
+const letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
+function newWord() {
+  word = wordList[Math.floor(Math.random() * wordList.length)];
+  guessed = new Set(); wrongs = new Set(); over = false;
+  winsEl.textContent = wins; triesEl.textContent = maxWrongs;
+  wrongEl.textContent = ''; msg.innerHTML = '';
+  kb.innerHTML = '';
+  letters.forEach(l => {
+    const b = document.createElement('button');
+    b.className = 'key'; b.textContent = l; b.dataset.l = l;
+    b.addEventListener('click', () => guess(l));
+    kb.appendChild(b);
+  });
+  renderWord();
+}
+function renderWord() {
+  wordEl.innerHTML = '';
+  for (const ch of word) {
+    const s = document.createElement('span');
+    s.textContent = guessed.has(ch) ? ch : '';
+    wordEl.appendChild(s);
+  }
+}
+function guess(l) {
+  if (over || guessed.has(l) || wrongs.has(l)) return;
+  if (word.includes(l)) {
+    guessed.add(l);
+    document.querySelector('.key[data-l="' + l + '"]').classList.add('correct');
+    renderWord();
+    if (isSolved()) {
+      over = true; wins++; winsEl.textContent = wins;
+      msg.innerHTML = '<span class="good">Solved! ' + word + '</span>';
+    }
+  } else {
+    wrongs.add(l);
+    document.querySelector('.key[data-l="' + l + '"]').classList.add('wrong');
+    wrongEl.textContent = [...wrongs].join(' ');
+    triesEl.textContent = maxWrongs - wrongs.size;
+    if (wrongs.size >= maxWrongs) {
+      over = true;
+      msg.innerHTML = '<span class="bad">Game over — the word was <b>' + word + '</b></span>';
+    }
+  }
+}
+function isSolved() { for (const ch of word) if (!guessed.has(ch)) return false; return true; }
+document.getElementById('restart').addEventListener('click', newWord);
+newWord();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Dino Runner">
+<meta name="game:description" content="Jump over the cacti. Space or tap.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Dino Runner</title>
+<style>canvas { border-radius: 12px; touch-action: none; }</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Dino Runner</h1>
+  <p class="subtitle">Space / tap to jump. Avoid the cacti.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Best <b id="best">0</b></span></div>
+  <div class="stage"><canvas id="cv" width="640" height="260"></canvas></div>
+  <div class="msg" id="msg">Press Space or tap to start</div>
+  <div class="row"><button class="btn" id="restart">Restart</button></div>
+</div>
+<script>
+const W = 640, H = 260, GROUND = 215;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let dino, cacti, score, best = +(localStorage.getItem('dino-best') || 0), running, raf = null, spawnT, speed;
+document.getElementById('best').textContent = best;
+function reset() {
+  dino = { x: 80, y: GROUND, vy: 0, w: 30, h: 34, onGround: true };
+  cacti = []; score = 0; speed = 3.2; spawnT = 0.9;
+  document.getElementById('score').textContent = '0';
+  running = false; cancelAnimationFrame(raf);
+  document.getElementById('msg').textContent = 'Press Space or tap to start';
+  draw();
+}
+function start() { if (running) return; running = true; document.getElementById('msg').textContent = ''; raf = requestAnimationFrame(loop); }
+function jump() { if (!running) { start(); return; } if (dino.onGround) { dino.vy = -10.5; dino.onGround = false; } }
+function loop() {
+  if (!running) return;
+  score += 0.01 * speed;
+  document.getElementById('score').textContent = Math.floor(score);
+  dino.vy += 0.75; dino.y += dino.vy;
+  if (dino.y >= GROUND) { dino.y = GROUND; dino.vy = 0; dino.onGround = true; }
+  spawnT -= 0.016;
+  if (spawnT <= 0) {
+    cacti.push({ x: W + 40, w: 22 + Math.random() * 26, h: 32 + Math.random() * 20 });
+    spawnT = 0.65 + Math.random() * 1.35;
+  }
+  for (const c of cacti) c.x -= speed;
+  cacti = cacti.filter(c => c.x + c.w > -40);
+  speed = Math.min(8.5, speed + 0.0012);
+  // AABB collision
+  for (const c of cacti) {
+    const dzTop = H - c.h - 4 - 4, dzBottom = H - 4;
+    const dinoBottom = dino.y + dino.h, dinoTop = dino.y + 4;
+    if (c.x + c.w > dino.x + 6 && c.x < dino.x + dino.w - 6 && dinoBottom > dzTop && dinoTop < dzBottom) {
+      return die();
+    }
+  }
+  draw();
+  raf = requestAnimationFrame(loop);
+}
+function die() {
+  running = false; cancelAnimationFrame(raf);
+  document.getElementById('msg').innerHTML = '<span class="bad">Boom! Score ' + Math.floor(score) + '</span>';
+  if (Math.floor(score) > best) { best = Math.floor(score); localStorage.setItem('dino-best', best); document.getElementById('best').textContent = best; }
+  draw();
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, H - 4); ctx.lineTo(W, H - 4); ctx.stroke();
+  // dino
+  ctx.fillStyle = '#34d399';
+  ctx.fillRect(dino.x, dino.y, dino.w, dino.h);
+  ctx.fillStyle = '#34d399'; ctx.fillRect(dino.x + dino.w - 6, dino.y - 8, 12, 10);
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(dino.x + dino.w + 2, dino.y - 4, 3, 3);
+  ctx.fillStyle = '#a7f3d0'; ctx.fillRect(dino.x + 5, dino.y + 8, 6, 4);
+  // legs
+  ctx.fillStyle = '#34d399'; ctx.fillRect(dino.x + 6, dino.y + dino.h - 8, 7, 8); ctx.fillRect(dino.x + 17, dino.y + dino.h - 8, 7, 8);
+  for (const c of cacti) {
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(c.x, H - c.h - 4, c.w, c.h);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(c.x + c.w / 2 - 2, H - c.h - 10, 4, 8);
+  }
+}
+document.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); jump(); } });
+document.getElementById('restart').addEventListener('click', reset);
+cv.addEventListener('mousedown', jump);
+cv.addEventListener('touchstart', e => { e.preventDefault(); jump(); }, { passive: false });
+reset();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Spin the Wheel">
+<meta name="game:description" content="Spin the wheel and win something fun.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Spin the Wheel</title>
+<style>
+.wheel-wrap { position: relative; width: 320px; height: 320px; margin: 0 auto; }
+.wheel { width: 100%; height: 100%; border-radius: 50%; border: 6px solid #334155; transition: transform 3.2s cubic-bezier(.2,.7,.2,1); background: conic-gradient(#38bdf8 0 20%, #f472b6 20% 40%, #fbbf24 40% 60%, #34d399 60% 80%, #a78bfa 80% 100%); position: relative; }
+.wheel-inner { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 72px; height: 72px; border-radius: 50%; background: #0b1220; border: 3px solid #334155; display: flex; align-items: center; justify-content: center; font-size: 2rem; z-index: 2; }
+.pointer { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); font-size: 2rem; z-index: 3; color: #fbbf24; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Spin the Wheel</h1>
+  <p class="subtitle">One spin at a time. 5 prizes.</p>
+  <div class="hud"><span>Total won <b id="total">0</b></span></div>
+  <div class="stage">
+    <div class="wheel-wrap">
+      <div class="pointer">▼</div>
+      <div class="wheel" id="wheel"></div>
+      <div class="wheel-inner">🎡</div>
+    </div>
+  </div>
+  <div class="msg" id="msg">Click Start</div>
+  <div class="row"><button class="btn" id="spin">Spin!</button></div>
+</div>
+<script>
+const segments = ['Joker Joker', 'x2 Coins', 'Lucky 🍀', '+50 Coins', 'Try Again'];
+const prizes = ['10 coins', '20 tokens', 'Lucky 🍀', '50 coins', 'Free spin'];
+const wheel = document.getElementById('wheel'), msg = document.getElementById('msg'), totalEl = document.getElementById('total');
+let spins = 0, total = 0, spinning = false, angle = 0;
+function spin() {
+  if (spinning) return;
+  spinning = true;
+  const seg = Math.floor(Math.random() * segments.length);
+  const degPer = 360 / segments.length;
+  const centerAngle = seg * degPer + degPer / 2;
+  // rotate so that segment seg lands under the pointer (top, 0 deg)
+  const cur = angle % 360;
+  // spin forward so segment center lands under the pointer
+  const finalAngle = angle + (360 * 5 + ((360 - centerAngle - cur) % 360));
+  wheel.style.transition = 'transform 3.2s cubic-bezier(.2,.7,.2,1)';
+  wheel.style.transform = 'rotate(' + finalAngle + 'deg)';
+  spins++;
+  setTimeout(() => {
+    spinning = false;
+    angle = finalAngle;
+    total += 10 + Math.floor(Math.random() * 5);
+    totalEl.textContent = total;
+    msg.innerHTML = '<span class="good">🎉 ' + prizes[seg] + '</span>';
+  }, 3300);
+}
+document.getElementById('spin').addEventListener('click', spin);
+</script>
+</body>
+</html>

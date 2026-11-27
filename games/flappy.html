@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Flappy Bird">
+<meta name="game:description" content="Tap to flap through the pipes.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Flappy Bird</title>
+<style>canvas { border-radius: 12px; touch-action: none; }</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Flappy Bird</h1>
+  <p class="subtitle">Click, tap, or press space to flap.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Best <b id="best">0</b></span></div>
+  <div class="stage"><canvas id="cv" width="380" height="520"></canvas></div>
+  <div class="msg" id="msg">Press Space or click to start</div>
+  <div class="row"><button class="btn" id="restart">Restart</button></div>
+</div>
+<script>
+const W = 380, H = 520, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const GRAV = 0.22, FLAP = -6.4, PIPE_W = 62, GAP = 150;
+let bird, pipes, score, best = +(localStorage.getItem('flappy-best') || 0), running, raf, spawnTick;
+document.getElementById('best').textContent = best;
+function reset() {
+  bird = { x: 90, y: H / 2, vy: 0, r: 14 };
+  pipes = []; score = 0;
+  document.getElementById('score').textContent = '0';
+  running = false; cancelAnimationFrame(raf);
+  document.getElementById('msg').textContent = 'Press Space or click to start';
+  ctx.clearRect(0, 0, W, H); draw();
+}
+function start() { if (running) return; running = true; document.getElementById('msg').textContent = ''; raf = requestAnimationFrame(loop); }
+function flap() { bird.vy = FLAP; if (!running) start(); }
+function loop() {
+  if (!running) return;
+  bird.vy += GRAV; bird.vy = Math.min(bird.vy, 9); bird.y += bird.vy;
+  spawnTick -= 1;
+  if (!pipes.length || pipes[pipes.length - 1].x < W - 190) pipes.push({ x: W + 10, gapY: 90 + Math.random() * (H - 190), passed: false });
+  for (const p of pipes) p.x -= 2.6;
+  pipes = pipes.filter(p => p.x + PIPE_W > -10);
+  for (const p of pipes) {
+    if (!p.passed && p.x + PIPE_W < bird.x) { p.passed = true; score++; document.getElementById('score').textContent = score; if (score > best) { best = score; localStorage.setItem('flappy-best', best); document.getElementById('best').textContent = best; } }
+    if (bird.x + bird.r > p.x && bird.x - bird.r < p.x + PIPE_W && (bird.y - bird.r < p.gapY - GAP / 2 || bird.y + bird.r > p.gapY + GAP / 2)) return die();
+  }
+  if (bird.y - bird.r < 0) { bird.y = bird.r; bird.vy = 0; }
+  if (bird.y + bird.r > H) return die();
+  draw(); raf = requestAnimationFrame(loop);
+}
+function die() { running = false; cancelAnimationFrame(raf); document.getElementById('msg').innerHTML = '<span class="bad">Ouch! Score ' + score + '</span>'; draw(); }
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#083344'); sky.addColorStop(1, '#0f172a');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#f8fafc';
+  for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(40 + i * 70, 60 + (i % 2) * 24, 16, 0, 7); ctx.fill(); }
+  for (const p of pipes) {
+    ctx.fillStyle = '#34d399';
+    ctx.fillRect(p.x, 0, PIPE_W, p.gapY - GAP / 2);
+    ctx.fillRect(p.x, p.gapY + GAP / 2, PIPE_W, H);
+    ctx.fillStyle = '#059669';
+    ctx.fillRect(p.x - 4, p.gapY - GAP / 2 - 18, PIPE_W + 8, 18);
+    ctx.fillRect(p.x - 4, p.gapY + GAP / 2, PIPE_W + 8, 18);
+  }
+  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(bird.x, bird.y, bird.r, 0, 7); ctx.fill();
+  ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(bird.x + 5, bird.y - 4, 3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fb923c'; ctx.fillRect(bird.x + 9, bird.y - 1, 8, 4);
+}
+document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); flap(); } });
+cv.addEventListener('mousedown', flap);
+cv.addEventListener('touchstart', e => { e.preventDefault(); flap(); }, { passive: false });
+document.getElementById('restart').addEventListener('click', () => { reset(); });
+reset();
+</script>
+</body>
+</html>

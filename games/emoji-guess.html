@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Emoji Guess">
+<meta name="game:description" content="Decode the emoji clue and type the answer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Emoji Guess</title>
+<style>
+.clue { font-size: 4rem; letter-spacing: .2em; margin: 1.5rem 0 .75rem; user-select: none; }
+input.input { width: 100%; max-width: 420px; text-align: center; font-size: 1.3rem; text-transform: lowercase; padding: .7rem; border-radius: 12px; border: 1px solid #334155; background: #0b1220; color: var(--text); outline: none; }
+input.input:focus { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Emoji Guess</h1>
+  <p class="subtitle">Decode the emoji clue and type the answer.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Streak <b id="streak">0</b></span><span>Round <b id="round">1</b></span></div>
+  <div class="stage">
+    <div class="clue" id="clue">—</div>
+    <input class="input" id="input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="type your guess…">
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="skip">Skip</button><button class="btn alt" id="restart">New Round</button></div>
+</div>
+<script>
+const clues = [
+  { e: '🍎 🏬', a: 'apple store' },
+  { e: '🏃 ⏱', a: 'time trial' },
+  { e: '🔥 🪓', a: 'campfire' },
+  { e: '🚗 🏁', a: 'racecar' },
+  { e: '🍕 🧀', a: 'cheese pizza' },
+  { e: '🐙 🌊', a: 'sea monster' },
+  { e: '🎹 🎼', a: 'piano' },
+  { e: '🎈 🎉', a: 'party' },
+  { e: '🦋 🌼', a: 'butterfly' },
+  { e: '🚀 🌍', a: 'spaceship' },
+  { e: '🍜 🍱', a: 'food' },
+  { e: '🦖 🌋', a: 'dinosaurs' },
+  { e: '🌙 ⭐', a: 'night' },
+  { e: '🎨 🖌️', a: 'painting' },
+  { e: '🛶 🌊', a: 'canoe' },
+  { e: '🎭 🎪', a: 'circus' },
+  { e: '🌵 ☀️', a: 'desert' },
+  { e: '🎻 🎵', a: 'violin' },
+  { e: '📚 🦉', a: 'library' },
+  { e: '🐿️ 🌲', a: 'forest' },
+  { e: '🛸 🌙', a: 'ufo' },
+  { e: '🌈 ☔', a: 'rainbow' },
+  { e: '☄️ 🌍', a: 'meteor' },
+  { e: '🍩 🍪', a: 'cookies' },
+  { e: '🐞 🌾', a: 'garden' }
+];
+const clueEl = document.getElementById('clue'), input = document.getElementById('input'), msg = document.getElementById('msg');
+let score = 0, streak = 0, round = 1, current = null, answered = false;
+function newClue() {
+  answered = false;
+  let c;
+  do { c = clues[Math.floor(Math.random() * clues.length)]; } while (c === current);
+  current = c;
+  clueEl.textContent = c.e;
+  input.value = ''; input.placeholder = 'type your guess…';
+  msg.innerHTML = ''; input.focus();
+}
+input.addEventListener('keydown', e => { if (e.key === 'Enter') answer(); });
+function answer() {
+  if (answered) return;
+  const v = input.value.trim().toLowerCase();
+  if (!v) return;
+  answered = true;
+  const correct = v.includes(current.a.toLowerCase()) || current.a.toLowerCase().includes(v);
+  if (correct) {
+    score += 10 + streak * 5; streak++;
+    msg.innerHTML = '<span class="good">✅ Correct! +' + (10 + (streak - 1) * 5) + '</span>';
+  } else {
+    streak = 0;
+    msg.innerHTML = '<span class="bad">❌ It was "' + current.a + '"</span>';
+  }
+  document.getElementById('score').textContent = score;
+  document.getElementById('streak').textContent = streak;
+  document.getElementById('round').textContent = round;
+  round++;
+  setTimeout(newClue, 1400);
+}
+document.getElementById('skip').addEventListener('click', () => { if (answered) return; answered = true; msg.innerHTML = '<span class="bad">It was "' + current.a + '"</span>'; round++; setTimeout(newClue, 1200); });
+document.getElementById('restart').addEventListener('click', () => {
+  score = 0; streak = 0; round = 1;
+  document.getElementById('score').textContent = '0'; document.getElementById('streak').textContent = '0'; document.getElementById('round').textContent = '1';
+  newClue();
+});
+newClue();
+</script>
+</body>
+</html>

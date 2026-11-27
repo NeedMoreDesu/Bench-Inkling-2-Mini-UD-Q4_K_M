@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Sudoku 4x4">
+<meta name="game:description" content="Fill the 4x4 Sudoku. No hints needed.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Sudoku 4x4</title>
+<style>
+.sudoku { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 300px; margin: 0 auto; }
+.cell { aspect-ratio: 1; border-radius: 8px; border: 1px solid #334155; background: #0b1220; color: var(--text); text-align: center; font-size: 1.1rem; font-weight: 700; outline: none; cursor: pointer; }
+.cell.given { background: #1e293b; color: #94a3b8; cursor: default; }
+.cell.bad { background: #3b1d27; color: #fb7185; }
+.sudoku-wrap { border: 2px solid #38bdf8; border-radius: 12px; padding: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Sudoku 4x4</h1>
+  <p class="subtitle">Fill the grid. 1–4, no repeats in any row, column, or 2x2 box.</p>
+  <div class="hud"><span>Time <b id="time">0</b>s</span></div>
+  <div class="stage"><div class="sudoku-wrap"><div class="sudoku" id="grid"></div></div></div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="restart">New Puzzle</button></div>
+</div>
+<script>
+const gridEl = document.getElementById('grid'), msg = document.getElementById('msg'), timeEl = document.getElementById('time');
+let solution = [], puzzle = [], timer = null, secs = 0, done = false;
+function valid(g, r, c, v) {
+  for (let i = 0; i < 4; i++) { if (g[r][i] === v || g[i][c] === v) return false; }
+  const br = Math.floor(r / 2) * 2, bc = Math.floor(c / 2) * 2;
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) if (g[br + i][bc + j] === v) return false;
+  return true;
+}
+function fill(g, r, c) {
+  if (r === 4) return true;
+  for (let v = 1; v <= 4; v++) {
+    if (valid(g, r, c, v)) {
+      g[r][c] = v;
+      const next = c + 1 < 4 ? [r, c + 1] : [r + 1, 0];
+      if (fill(g, next[0], next[1])) return true;
+      g[r][c] = 0;
+    }
+  }
+  return false;
+}
+function newPuzzle() {
+  solution = Array.from({ length: 4 }, () => Array(4).fill(0));
+  fill(solution, 0, 0);
+  puzzle = solution.map(r => [...r]);
+  const cells = [];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) cells.push([r, c]);
+  for (let i = 0; i < 10; i++) {
+    const [r, c] = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
+    puzzle[r][c] = 0;
+  }
+  done = false; secs = 0; clearInterval(timer);
+  timer = setInterval(() => { secs++; timeEl.textContent = secs; }, 1000);
+  msg.innerHTML = '';
+  render();
+}
+function render() {
+  gridEl.innerHTML = '';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    const b = document.createElement('button');
+    b.className = 'cell' + (!puzzle[r][c] ? '' : ' given');
+    b.dataset.r = r; b.dataset.c = c;
+    b.textContent = puzzle[r][c] || '';
+    if (!puzzle[r][c]) b.addEventListener('click', () => typeDigit(r, c, b));
+    gridEl.appendChild(b);
+  }
+}
+function typeDigit(r, c, btn) {
+  if (done) return;
+  const v = prompt('Digit 1-4 for cell (' + (r + 1) + ',' + (c + 1) + '):');
+  const d = parseInt(v, 10);
+  if (isNaN(d) || d < 1 || d > 4) return;
+  puzzle[r][c] = d;
+  btn.classList.remove('bad');
+  btn.textContent = d;
+  const wrong = d !== solution[r][c];
+  if (wrong) btn.classList.add('bad');
+  checkDone();
+}
+function checkDone() {
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    if (!puzzle[r][c]) { return; }
+    if (puzzle[r][c] !== solution[r][c]) return;
+  }
+  done = true; clearInterval(timer);
+  msg.innerHTML = '<span class="good">Solved in ' + secs + 's 🎉</span>';
+}
+document.getElementById('restart').addEventListener('click', newPuzzle);
+newPuzzle();
+</script>
+</body>
+</html>

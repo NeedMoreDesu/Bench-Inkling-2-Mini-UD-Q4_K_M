@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Trivia Rush">
+<meta name="game:description" content="Answer 10 questions. How many can you get right?">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Trivia Rush</title>
+<style>
+.option { display: block; width: 100%; text-align: left; padding: .8rem 1rem; margin: .35rem 0; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: var(--text); cursor: pointer; font-size: 1rem; transition: border-color .1s, background .1s; }
+.option:hover { border-color: var(--accent); background: #273449; }
+.option.correct { background: #064e3b; border-color: #34d399; }
+.option.wrong { background: #3b1d27; border-color: #fb7185; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Trivia Rush</h1>
+  <p class="subtitle">Answer 10 questions. Fast.</p>
+  <div class="hud"><span>Score <b id="score">0</b></span><span>Question <b id="qnum">1</b>/10</span><span>Timer <b id="timer">15</b>s</span></div>
+  <div class="stage">
+    <h2 id="q" style="font-size: 1.25rem; margin: 0 0 1rem; line-height: 1.35;">Loading…</h2>
+    <div id="opts"></div>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="restart">New Round</button></div>
+</div>
+<script>
+const qs = [
+  { q: 'Which planet is known as the Red Planet?', a: ['Mars', 'Venus', 'Jupiter', 'Saturn'], correct: 0 },
+  { q: 'How many continents are there?', a: ['4', '6', '7', '8'], correct: 2 },
+  { q: 'What is the largest ocean?', a: ['Atlantic', 'Arctic', 'Indian', 'Pacific'], correct: 3 },
+  { q: 'In which country is the Eiffel Tower?', a: ['Italy', 'France', 'Spain', 'Germany'], correct: 1 },
+  { q: 'What gas do plants absorb from the air?', a: ['Oxygen', 'Nitrogen', 'Carbon dioxide', 'Hydrogen'], correct: 2 },
+  { q: 'How many sides does a hexagon have?', a: ['5', '6', '7', '8'], correct: 1 },
+  { q: 'Who painted the Mona Lisa?', a: ['Van Gogh', 'Picasso', 'Da Vinci', 'Rembrandt'], correct: 2 },
+  { q: 'What is the capital of Japan?', a: ['Osaka', 'Kyoto', 'Tokyo', 'Nagoya'], correct: 2 },
+  { q: 'Which shape has 4 equal sides and 4 right angles?', a: ['Rectangle', 'Rhombus', 'Square', 'Trapezoid'], correct: 2 },
+  { q: 'What is 7 x 8?', a: ['54', '56', '48', '63'], correct: 1 },
+  { q: 'Which element has the symbol O?', a: ['Oxygen', 'Gold', 'Osmium', 'None'], correct: 0 },
+  { q: 'How many legs does a spider have?', a: ['6', '8', '10', '12'], correct: 1 },
+  { q: 'In which year did astronauts first walk on the Moon?', a: ['1969', '1957', '1972', '1989'], correct: 0 },
+  { q: 'What is the longest river in the world?', a: ['Yangtze', 'Amazon', 'Nile', 'Mississippi'], correct: 2 },
+  { q: 'Which animal is known as the King of the Jungle?', a: ['Tiger', 'Lion', 'Elephant', 'Leopard'], correct: 1 },
+  { q: 'How many days are in a leap year?', a: ['365', '366', '364', '367'], correct: 1 }
+];
+const qEl = document.getElementById('q'), optsEl = document.getElementById('opts'), msg = document.getElementById('msg'), scoreEl = document.getElementById('score'), qnumEl = document.getElementById('qnum'), timerEl = document.getElementById('timer');
+let list, idx = 0, score = 0, timer = null, timeLeft = 15, answered = false;
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function newRound() {
+  list = shuffle([...qs]).slice(0, 10);
+  idx = 0; score = 0; scoreEl.textContent = '0'; msg.innerHTML = '';
+  nextQuestion();
+}
+function nextQuestion() {
+  answered = false; timeLeft = 15; timerEl.textContent = timeLeft;
+  qnumEl.textContent = idx + 1; current = list[idx];
+  qEl.textContent = current.q;
+  optsEl.innerHTML = '';
+  const options = shuffle([...current.a]);
+  // track the correct position
+  const correctText = current.a[current.correct];
+  options.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.className = 'option'; b.textContent = opt;
+    b.addEventListener('click', () => choose(i, opt, correctText, b));
+    optsEl.appendChild(b);
+  });
+  clearInterval(timer);
+  timer = setInterval(() => {
+    timeLeft--; timerEl.textContent = timeLeft;
+    if (timeLeft <= 0) timeUp();
+  }, 1000);
+}
+function choose(i, opt, correctText, btn) {
+  if (answered) return; answered = true;
+  clearInterval(timer);
+  [...optsEl.children].forEach((o, j) => {
+    if (o.textContent === correctText) o.classList.add('correct');
+    if (j === i && o.textContent !== correctText) o.classList.add('wrong');
+    o.disabled = true;
+  });
+  if (opt === correctText) {
+    score++; scoreEl.textContent = score;
+    msg.innerHTML = '<span class="good">✅ Correct!</span>';
+  } else {
+    msg.innerHTML = '<span class="bad">❌ Nope</span>';
+  }
+  setTimeout(() => { idx++; if (idx >= 10) end(); else nextQuestion(); }, 1400);
+}
+function timeUp() {
+  if (answered) return; answered = true;
+  clearInterval(timer);
+  [...optsEl.children].forEach(o => { o.disabled = true; if (o.textContent === current.a[current.correct]) o.classList.add('correct'); });
+  msg.innerHTML = '<span class="bad">⏱ Out of time!</span>';
+  setTimeout(() => { idx++; if (idx >= 10) end(); else nextQuestion(); }, 1400);
+}
+function end() {
+  msg.innerHTML = '<span class="good">🏁 Final score: ' + score + '/10</span>';
+  qnumEl.textContent = '10';
+  optsEl.innerHTML = '';
+  qEl.textContent = 'Round complete!';
+}
+document.getElementById('restart').addEventListener('click', newRound);
+newRound();
+</script>
+</body>
+</html>
