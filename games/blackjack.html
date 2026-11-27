@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Blackjack">
+<meta name="game:description" content="Card counting risks. Hit or stand. Beat the dealer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Blackjack</title>
+<style>
+.cards { display: flex; gap: .5rem; justify-content: center; margin: .75rem 0; flex-wrap: wrap; min-height: 110px; }
+.card { width: 84px; height: 112px; border-radius: 12px; background: linear-gradient(160deg, #f8fafc, #cbd5e1); color: #1e293b; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; box-shadow: 0 4px 10px rgba(0,0,0,.35); transform: rotate(0.01deg); }
+.card .suit { font-size: 1.2rem; color: #e11d48; }
+.card.red .suit { color: #e11d48; }
+.card.black .suit { color: #1e293b; }
+.vs { color: var(--muted); font-weight: 700; }
+.score-n { font-size: 1.1rem; font-weight: 800; color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Blackjack</h1>
+  <p class="subtitle">Hit or stand. Get closer to 21 than the dealer.</p>
+  <div class="hud"><span>Wins <b id="wins">0</b></span><span>Losses <b id="losses">0</b></span><span>Ties <b id="ties">0</b></span></div>
+  <div class="stage">
+    <div class="dealer">
+      <h3 style="margin:0; color: var(--muted); font-size:.85rem;">DEALER <span id="dealerNote" class="score-n"></span></h3>
+      <div class="cards" id="dealerCards"><span class="vs">—</span></div>
+    </div>
+    <div class="vs" style="margin: .5rem 0;">— you —</div>
+    <div>
+      <h3 style="margin:0; color: var(--muted); font-size:.85rem;">YOU <span id="playerTotal" class="score-n">0</span></h3>
+      <div class="cards" id="playerCards"><span class="vs">—</span></div>
+    </div>
+  </div>
+  <div class="msg" id="msg">Click Deal</div>
+  <div class="row"><button class="btn" id="deal">Deal</button><button class="btn" id="hit" style="display:none;">Hit</button><button class="btn alt" id="stand" style="display:none;">Stand</button></div>
+</div>
+<script>
+const SUITS = ['♠','♥','♦','♣'];
+const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const cardData = [];
+for (const s of SUITS) for (const r of RANKS) cardData.push({ s, r, red: s === '♥' || s === '♦' });
+let deck = [], playerHand = [], dealerHand = [], over = false, started = false;
+let wins = +(localStorage.getItem('bj-wins') || 0), losses = 0, ties = 0;
+document.getElementById('wins').textContent = wins;
+const playerCardsEl = document.getElementById('playerCards'), dealerCardsEl = document.getElementById('dealerCards'), msg = document.getElementById('msg');
+const hitBtn = document.getElementById('hit'), standBtn = document.getElementById('stand'), dealBtn = document.getElementById('deal');
+function value(r) {
+  if (r === 'A') return 11;
+  if (r === 'K' || r === 'Q' || r === 'J') return 10;
+  return parseInt(r, 10);
+}
+function handValue(hand) {
+  let total = hand.reduce((s, c) => s + value(c.r), 0);
+  // adjust aces (reduce by 10 for each 11)
+  let aces = hand.filter(c => c.r === 'A').length;
+  while (total > 21 && aces > 0) { total -= 10; aces--; }
+  return total;
+}
+function cardEl(c, faceDown) {
+  const d = document.createElement('div');
+  d.className = 'card ' + (faceDown ? '' : (c.red ? 'red' : 'black'));
+  if (faceDown) { d.style.background = 'linear-gradient(135deg,#334155,#1e293b)'; d.style.color = 'transparent'; d.innerHTML = '<span class="suit"></span>'; return d; }
+  d.innerHTML = '<span>' + c.r + '</span><span class="suit">' + c.s + '</span>';
+  return d;
+}
+function render() {
+  playerCardsEl.innerHTML = '';
+  playerHand.forEach(c => playerCardsEl.appendChild(cardEl(c, false)));
+  document.getElementById('playerTotal').textContent = handValue(playerHand);
+  dealerCardsEl.innerHTML = '';
+  dealerHand.forEach((c, i) => {
+    dealerCardsEl.appendChild(cardEl(c, i === 0 && !over ? true : false));
+  });
+  document.getElementById('dealerNote').textContent = over ? handValue(dealerHand) : '?';
+}
+function start() {
+  deck = cardData.slice().sort(() => Math.random() - 0.5);
+  playerHand = [deck.pop(), deck.pop()];
+  dealerHand = [deck.pop(), deck.pop()];
+  over = false; started = true;
+  hitBtn.style.display = 'inline-block';
+  standBtn.style.display = 'inline-block';
+  dealBtn.style.display = 'none';
+  document.getElementById('playerTotal').textContent = handValue(playerHand);
+  msg.innerHTML = '<span>Your turn — hit or stand</span>';
+  render();
+}
+function hit() {
+  if (over || !started) return;
+  playerHand.push(deck.pop());
+  render();
+  if (handValue(playerHand) > 21) {
+    endGame();
+    return;
+  }
+  if (handValue(playerHand) === 21) stand();
+}
+function stand() {
+  if (over) return;
+  // reveal dealer
+  over = true;
+  while (handValue(dealerHand) < 17) dealerHand.push(deck.pop());
+  render();
+  const p = handValue(playerHand), d = handValue(dealerHand);
+  let outcome;
+  if (p > 21) outcome = 'bust';
+  else if (d > 21 || p > d) outcome = 'win';
+  else if (p < d) outcome = 'loss';
+  else outcome = 'tie';
+  if (outcome === 'win') { wins++; localStorage.setItem('bj-wins', wins); document.getElementById('wins').textContent = wins; msg.innerHTML = '<span class="good">🎉 You win! ' + p + ' vs ' + d + '</span>'; }
+  else if (outcome === 'loss') { losses++; document.getElementById('losses').textContent = losses; msg.innerHTML = '<span class="bad">Dealer wins ' + d + ' — you had ' + p + '</span>'; }
+  else if (outcome === 'tie') { ties++; document.getElementById('ties').textContent = ties; msg.innerHTML = '<span>Tie at ' + p + '</span>'; }
+  else { losses++; document.getElementById('losses').textContent = losses; msg.innerHTML = '<span class="bad">You busted (' + p + ')</span>'; }
+  hitBtn.style.display = 'none'; standBtn.style.display = 'none'; dealBtn.style.display = 'inline-block';
+  started = false;
+}
+function endGame() { stand(); }
+document.getElementById('deal').addEventListener('click', start);
+hitBtn.addEventListener('click', hit);
+standBtn.addEventListener('click', stand);
+render();
+</script>
+</body>
+</html>
