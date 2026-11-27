@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Jigsaw 5x5"><meta name="game:description" content="Restore the 5x5 puzzle. Tap pieces to slide them."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Jigsaw 5x5</title>
+<style>.board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; max-width: 380px; margin: 0 auto; } .tile { aspect-ratio: 1; border-radius: 5px; cursor: pointer; border: 1px solid rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; font-size: .55rem; color: rgba(255,255,255,.75); font-weight: 700; transition: transform .1s; } .tile.empty { background: #1a2436; border-style: dashed; cursor: default; } .tile:hover { transform: scale(1.04); }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Jigsaw 5x5</h1><p class="subtitle">Slide the pieces to restore the order.</p>
+<div class="hud"><span>Moves <b id="moves">0</b></span><span>Best <b id="best">—</b></span></div>
+<div class="stage"><div class="board" id="board"></div></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">New Puzzle</button></div></div>
+<script>
+const S = 5;
+const boardEl = document.getElementById('board'), movesEl = document.getElementById('moves'), bestEl = document.getElementById('best'), msg = document.getElementById('msg');
+let tiles, empty, moves, best = +(localStorage.getItem('jigsaw5-best') || 0);
+bestEl.textContent = best ? best : '—';
+function init() {
+  tiles = Array.from({ length: S * S - 1 }, (_, i) => i + 1).concat([0]);
+  empty = S * S - 1;
+  moves = 0; movesEl.textContent = '0'; msg.innerHTML = '';
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  for (let i = 0; i < 180; i++) {
+    const er = Math.floor(empty / S), ec = empty % S;
+    const opts = [];
+    for (const [dr, dc] of dirs) { const nr = er + dr, nc = ec + dc; if (nr >= 0 && nr < S && nc >= 0 && nc < S) opts.push(nr * S + nc); }
+    const pick = opts[Math.floor(Math.random() * opts.length)];
+    [tiles[empty], tiles[pick]] = [tiles[pick], tiles[empty]];
+    empty = pick;
+  }
+  render();
+}
+function render() {
+  boardEl.innerHTML = '';
+  tiles.forEach((v, i) => {
+    const d = document.createElement('div');
+    d.className = 'tile' + (v === 0 ? ' empty' : '');
+    d.textContent = v || '';
+    d.style.background = v === 0 ? '#1a2436' : 'linear-gradient(' + (Math.floor(v * 36) % 360) + 'deg, #2563eb, #7c3aed)';
+    d.addEventListener('click', () => tryMove(i));
+    boardEl.appendChild(d);
+  });
+}
+function tryMove(i) {
+  const er = Math.floor(empty / S), ec = empty % S;
+  const r = Math.floor(i / S), c = i % S;
+  if (Math.abs(r - er) + Math.abs(c - ec) !== 1) return;
+  [tiles[empty], tiles[i]] = [tiles[i], tiles[empty]];
+  empty = i; moves++; movesEl.textContent = moves; render();
+  if (tiles.every((v, idx) => v === (idx === S * S - 1 ? 0 : idx + 1))) {
+    msg.innerHTML = '<span class="good">🎉 Solved in ' + moves + ' moves!</span>';
+    if (!best || moves < best) { best = moves; localStorage.setItem('jigsaw5-best', best); bestEl.textContent = best; }
+  }
+}
+document.getElementById('restart').addEventListener('click', init);
+init();
+</script></body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Math Race"><meta name="game:description" content="Multiplication drill — fast!"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Math Race</title>
+<style>.big-q { font-size: 3rem; font-weight: 800; margin: 1.5rem 0; } .input { width: 160px; text-align: center; font-size: 1.8rem; padding: .6rem; border-radius: 10px; border: 2px solid #334155; background: #0b1220; color: var(--text); outline: none; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Math Race</h1><p class="subtitle">Multiplication race — 20 questions.</p>
+<div class="hud"><span>Score <b id="score">0</b></span><span>Time <b id="time">30</b>s</span></div>
+<div class="stage"><div class="big-q" id="q">—</div><input class="input" id="input" type="number" autocomplete="off" autofocus></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">Start</button></div></div>
+<script>
+let a, b, correct, score = 0, timeLeft = 30, timer = null, running = false;
+const qEl = document.getElementById('q'), input = document.getElementById('input'), msg = document.getElementById('msg'), scoreEl = document.getElementById('score'), timeEl = document.getElementById('time');
+function newQ() {
+  a = Math.floor(Math.random() * 9) + 2; b = Math.floor(Math.random() * 9) + 2;
+  correct = a * b;
+  qEl.textContent = a + ' × ' + b + ' = ?'; input.value = ''; input.focus();
+}
+function start() {
+  if (timer) clearInterval(timer);
+  score = 0; timeLeft = 30; running = true; scoreEl.textContent = '0'; timeEl.textContent = '30'; msg.innerHTML = '';
+  newQ();
+  timer = setInterval(() => { timeLeft--; timeEl.textContent = timeLeft; if (timeLeft <= 0) end(); }, 1000);
+}
+function end() { running = false; clearInterval(timer); msg.innerHTML = '<span class="good">Time! Score ' + score + '</span>'; }
+input.addEventListener('keydown', e => {
+  if (!running) return;
+  if (e.key === 'Enter') {
+    const v = parseInt(input.value, 10);
+    if (v === correct) { score++; scoreEl.textContent = score; msg.innerHTML = '<span class="good">✅</span>'; newQ(); }
+    else { msg.innerHTML = '<span class="bad">❌ Was ' + correct + '</span>'; setTimeout(newQ, 700); }
+  }
+});
+document.getElementById('restart').addEventListener('click', start);
+start();
+</script></body></html>
