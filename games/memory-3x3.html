@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="game:title" content="Memory 3x3"><meta name="game:description" content="A compact 3x3 memory challenge."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/static/common.css"><title>Memory 3x3</title>
+<style>.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 320px; margin: 0 auto; } .card { aspect-ratio: 1; border-radius: 10px; border: none; background: linear-gradient(135deg,#7c3aed,#2563eb); cursor: pointer; font-size: 1.9rem; display: flex; align-items: center; justify-content: center; transition: all .2s; } .card span { display: block; transform: scale(0); transition: transform .2s; } .card.flipped, .card.matched { background: #1e293b; } .card.flipped span, .card.matched span { transform: scale(1); } .card.matched { border: 2px solid #34d399; background: #123c2b; }</style>
+</head><body><div class="wrap"><a class="back" href="/">&larr; Portal</a><h1 class="game-title">Memory 3x3</h1><p class="subtitle">Find 4 pairs.</p>
+<div class="hud"><span>Pairs <b id="pairs">0</b>/4</span></div>
+<div class="stage"><div class="board" id="board"></div></div>
+<div class="msg" id="msg"></div><div class="row"><button class="btn" id="restart">New Game</button></div></div>
+<script>
+const EMOJIS = ['🦊','🐸','🐙','🦄'];
+const boardEl = document.getElementById('board'), msg = document.getElementById('msg'), pairsEl = document.getElementById('pairs');
+let cards, flipped, lock, matches;
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function newGame() { cards = shuffle([...EMOJIS, ...EMOJIS]); flipped = []; lock = false; matches = 0; pairsEl.textContent = '0'; msg.innerHTML = ''; render(); }
+function render() {
+  boardEl.innerHTML = '';
+  cards.forEach((e, i) => {
+    const b = document.createElement('button'); b.className = 'card'; b.dataset.i = i;
+    b.innerHTML = '<span>' + e + '</span>';
+    b.addEventListener('click', () => flip(b));
+    boardEl.appendChild(b);
+  });
+}
+function flip(b) {
+  if (lock) return;
+  if (b.classList.contains('flipped') || b.classList.contains('matched')) return;
+  b.classList.add('flipped'); flipped.push(b);
+  if (flipped.length === 2) {
+    lock = true;
+    const [b1, b2] = flipped;
+    if (cards[+b1.dataset.i] === cards[+b2.dataset.i]) {
+      b1.classList.add('matched'); b2.classList.add('matched'); matches++; pairsEl.textContent = matches;
+      flipped = []; lock = false;
+      if (matches === 4) msg.innerHTML = '<span class="good">🎉 Solved!</span>';
+    } else {
+      setTimeout(() => { b1.classList.remove('flipped'); b2.classList.remove('flipped'); flipped = []; lock = false; }, 700);
+    }
+  }
+}
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script></body></html>
