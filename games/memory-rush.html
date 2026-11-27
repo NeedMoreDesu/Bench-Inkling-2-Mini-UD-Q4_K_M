@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="game:title" content="Memory Rush">
+<meta name="game:description" content="Flip cards, find the pairs, beat the clock.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/common.css">
+<title>Memory Rush</title>
+<style>
+.board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 380px; margin: 0 auto; }
+.card { aspect-ratio: 1; border-radius: 12px; border: none; cursor: pointer; background: linear-gradient(135deg,#2563eb,#7c3aed); font-size: 2rem; transition: transform .2s ease, background .2s; display: flex; align-items: center; justify-content: center; }
+.card span { display: block; transform: scale(0); transition: transform .2s ease; }
+.card.flipped, .card.matched { background: #1e293b; }
+.card.flipped span, .card.matched span { transform: scale(1); }
+.card.matched { border: 2px solid #34d399; background: #123c2b; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">&larr; Portal</a>
+  <h1 class="game-title">Memory Rush</h1>
+  <p class="subtitle">Find all pairs before the clock runs out.</p>
+  <div class="hud"><span>Time <b id="time">45</b>s</span><span>Pairs <b id="pairs">0</b>/8</span><span>Best <b id="best">—</b></span></div>
+  <div class="stage"><div class="board" id="board"></div></div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><button class="btn" id="restart">New Game</button></div>
+</div>
+<script>
+const EMOJIS = ['🦊','🐼','🐸','🐙','🦄','🐯','🐨','🐧'];
+const boardEl = document.getElementById('board'), msg = document.getElementById('msg');
+const timeEl = document.getElementById('time'), pairsEl = document.getElementById('pairs'), bestEl = document.getElementById('best');
+let cards, flipped, lock, matches, timer, secs = 45, finished = false, best = +(localStorage.getItem('memory-rush-best') || 0);
+bestEl.textContent = best ? best + 's' : '—';
+function shuffle(a){ for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function newGame() {
+  cards = shuffle([...EMOJIS, ...EMOJIS]);
+  flipped = []; lock = false; matches = 0; secs = 45; finished = false;
+  clearInterval(timer);
+  timer = setInterval(() => { secs--; timeEl.textContent = secs; if (secs <= 0) end(); }, 1000);
+  pairsEl.textContent = '0'; timeEl.textContent = '45';
+  msg.innerHTML = '';
+  render();
+}
+function render() {
+  boardEl.innerHTML = '';
+  cards.forEach((e, i) => {
+    const b = document.createElement('button');
+    b.className = 'card'; b.dataset.i = i;
+    b.innerHTML = '<span>' + e + '</span>';
+    b.addEventListener('click', () => flip(b));
+    boardEl.appendChild(b);
+  });
+}
+function flip(btn) {
+  if (lock || finished) return;
+  if (btn.classList.contains('flipped') || btn.classList.contains('matched')) return;
+  btn.classList.add('flipped'); flipped.push(btn);
+  if (flipped.length === 2) {
+    lock = true;
+    const [b1, b2] = flipped;
+    if (cards[+b1.dataset.i] === cards[+b2.dataset.i]) {
+      b1.classList.add('matched'); b2.classList.add('matched');
+      matches++; pairsEl.textContent = matches;
+      flipped = []; lock = false;
+      if (matches === 8) {
+        finished = true; clearInterval(timer);
+        msg.innerHTML = '<span class="good">🎉 Solved in ' + (45 - secs) + 's!</span>';
+        if (!best || secs < best) { best = secs; localStorage.setItem('memory-rush-best', best); bestEl.textContent = best + 's'; }
+      }
+    } else {
+      setTimeout(() => { b1.classList.remove('flipped'); b2.classList.remove('flipped'); flipped = []; lock = false; }, 800);
+    }
+  }
+}
+function end() {
+  finished = true; clearInterval(timer);
+  msg.innerHTML = '<span class="bad">Time! Pairs: ' + matches + '/8</span>';
+  [...boardEl.children].forEach(c => c.classList.remove('flipped'));
+}
+document.getElementById('restart').addEventListener('click', newGame);
+newGame();
+</script>
+</body>
+</html>
